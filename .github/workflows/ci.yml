@@ -54,7 +54,7 @@ jobs:
           path: out
       # The public page is the customer build.
       - if: github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist-customer
   # Publishes the tested build to GitHub Pages; pull requests never reach it.
