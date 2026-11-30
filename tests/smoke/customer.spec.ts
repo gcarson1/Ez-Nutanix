@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { MODULES } from './module-list';
 
 const CUSTOMER = pathToFileURL(resolve('dist-customer/index.html')).href;
 
@@ -17,4 +18,14 @@ test('the customer build shows notes with key numbers and questions, and no talk
   await expect(notes).not.toContainText('Talk track');
   await expect(notes).not.toContainText('What to click next');
   expect(errors).toEqual([]);
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('the page lists every module, made from the registry at build time', async ({ page }) => {
+    await page.goto(CUSTOMER);
+    await expect(page.getByRole('heading', { name: 'Nutanix Cloud Infrastructure' })).toBeVisible();
+    await expect(page.locator('li')).toHaveCount(MODULES.length);
+    await expect(page.getByText('Unified Storage: Files, Volumes, Objects', { exact: true })).toBeVisible();
+  });
 });
