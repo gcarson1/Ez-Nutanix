@@ -42,6 +42,7 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 | Key | Action |
 |---|---|
 | P | Presenter notes for the current view: talk track, key numbers, likely questions with honest answers, what to click next (the customer copy shows only the key numbers, questions and links) |
+| Shift P | The notes in a second window (also **Pop out** in the notes panel): it follows the page and step and has play, step and deck buttons; Space, the arrows and Page Up/Down work there too. Inside another page's frame, or with pop-ups blocked, the notes stay in the side panel |
 | G | Glossary |
 | / or Ctrl/⌘ K | Search |
 | J | Jump to any module |
@@ -132,5 +133,6 @@ New claims need a source in `docs/facts.md`; choices made where the brief left r
 - Data is a representative sample of a few dozen items at most, not real extents; timings and throughput are illustrative assumptions, not measurements.
 - Behavior, limits and requirements vary by AOS version, hypervisor, hardware and license. The About dialog says so, and its summary shows when you hover About in the footer.
 - Facts were last checked against Nutanix sources on the date in `src/config.json`; product versions move on after that. Some sources (the portal documentation) could not be read directly, so `docs/facts.md` records what each claim rests on.
-- On wide screens the left column (picture, steps, caption) fits the window and the picture shrinks to fit, but never below 85% of its size. On a window shorter than about 860 px (for example 1280x720) the page scrolls a little instead (decision 55).
-- Presenter notes open in a side panel; there is no separate presenter window.
+- On wide screens the left column (picture, steps, caption) fits the window and the picture shrinks to fit, but never below 85% of its size. On a window shorter than about 860 px (for example 1280x720) the page scrolls a little instead (decision 55); in the full screen stage (F) the floor is 78%, so 1280x720 fits.
+- The presenter window needs the explorer to open it (it pairs with the window that opened it), and stays in step only while both windows are open in the same browser. Inside another page's frame, or where pop-ups are blocked, the notes stay in the side panel.
+- Full screen (F) is the browser's: some browsers or frames refuse it, and then only the stage layout changes.

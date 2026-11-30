@@ -573,6 +573,15 @@ body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit a
 .tracks-pop button { display: grid; gap: var(--sp-0h); padding: var(--sp-2) var(--sp-3); border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
 .tracks-pop button:hover, .tracks-pop button:focus-visible { background: var(--bg-3); }
 .tracks-pop span { font-size: var(--fs-12); color: var(--muted); line-height: 1.4; }
+/* The presenter window (presenter-window.tsx) and the panel's Pop out button. */
+.pop-out { margin-bottom: var(--sp-4); }
+.pw-wait { padding: var(--sp-8) var(--sp-6); color: var(--muted); }
+.pw-head { position: sticky; top: 0; z-index: 1; padding: var(--sp-4) var(--sp-5) var(--sp-3); background: var(--bg); border-bottom: 1px solid var(--line); display: grid; gap: var(--sp-2); }
+.pw-head h1 { font-size: var(--fs-20); }
+.pw-ctrl { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.pw-ctrl .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.pw-step { font-size: var(--fs-14); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pw-body { padding: var(--sp-4) var(--sp-5) var(--sp-8); }
 /* Print deck: the deck's modules one after another, each on its own sheet. */
 .deck-print-bar { max-width: var(--wide); margin: 0 auto; padding: var(--sp-3) var(--gutter) 0; display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
 .deck-print > .mod + .mod { break-before: page; }

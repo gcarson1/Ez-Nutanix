@@ -8,7 +8,9 @@
 // at least `SECS_PER_WORD` real seconds per word, easing into and out of the slower speed.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
-type Handler = { toggle: () => void; nudge: (dir: -1 | 1, toStep: boolean) => void };
+/** What the presenter window shows of the animation on screen. */
+export type ClockInfo = { playing: boolean; index?: number; count?: number; label?: string };
+type Handler = { toggle: () => void; nudge: (dir: -1 | 1, toStep: boolean) => void; info: () => ClockInfo };
 const stack: Handler[] = [];
 
 /** Keyboard control of whichever clock registered last. False when no animation is on screen. */
@@ -18,6 +20,11 @@ export function simKey(action: 'toggle' | 'back' | 'forward', toStep = false): b
   if (action === 'toggle') h.toggle();
   else h.nudge(action === 'forward' ? 1 : -1, toStep);
   return true;
+}
+
+/** The state of whichever clock registered last, for the presenter window. */
+export function clockInfo(): ClockInfo | undefined {
+  return stack[stack.length - 1]?.info();
 }
 
 /** Share of the loop one arrow-key press moves. */
@@ -395,7 +402,11 @@ export function useClock(opts: ClockOptions): Clock {
   apiRef.current = api;
   useEffect(() => {
     if (!opts.keys) return;
-    const h: Handler = { toggle: () => apiRef.current.toggle(), nudge: (dir, toStep) => apiRef.current.nudge(dir, toStep) };
+    const info = (): ClockInfo => {
+      const a = apiRef.current;
+      return { playing: a.playing, index: a.step?.index, count: a.step?.count, label: a.step ? a.steps?.[a.step.index - 1]?.label : undefined };
+    };
+    const h: Handler = { toggle: () => apiRef.current.toggle(), nudge: (dir, toStep) => apiRef.current.nudge(dir, toStep), info };
     stack.push(h);
     return () => {
       const i = stack.indexOf(h);

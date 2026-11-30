@@ -39,6 +39,10 @@ test('works inside an about:srcdoc preview frame', async ({ page }) => {
   await app.locator('.mod-head h1').press('f');
   await expect(app.locator('.toast')).toContainText('opens on its own');
   await expect(app.locator('body')).not.toHaveClass(/\bstage\b/);
+  // Nor can it open the notes window: Shift+P keeps the notes in the side panel and says why.
+  await app.locator('.mod-head h1').press('Shift+P');
+  await expect(app.locator('.toast')).toContainText('notes stay in this panel');
+  await expect(app.getByRole('complementary', { name: /^Presenter · / })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
