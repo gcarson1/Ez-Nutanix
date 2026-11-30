@@ -105,8 +105,6 @@ sup { line-height: 0; }
 }
 .tbtn:hover:not(:disabled) { color: var(--text); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 .tbtn:disabled { opacity: 0.4; cursor: default; }
-.tbtn.on, .tbtn.strong { color: var(--text); }
-.tbtn.on { font-weight: 600; }
 .tbtn svg { width: var(--sp-4); height: var(--sp-4); flex: none; }
 
 /* Segmented control: one choice */
@@ -360,7 +358,6 @@ kbd, .kbd {
 }
 @media (max-width: 600px) {
   .diagram-scroll > .diagram { min-width: 35rem; }   /* wide diagrams pan sideways instead of shrinking */
-  .hide-sm { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

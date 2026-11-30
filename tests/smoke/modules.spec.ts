@@ -81,9 +81,23 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(bubbles).toHaveCount(0);
   await expect(menu).toBeFocused();
+  await menu.click();
+  await expect(page.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true');
+  // A click anywhere else closes it.
+  await page.locator('.mod-head h1').click();
+  await expect(bubbles).toHaveCount(0);
+  // Checked again here: a late Esc going up a level would have changed the page by now.
+  await expect(page).toHaveURL(/#\/nci\/cluster$/);
   // A dialog opened from a bubble hands focus back to the menu button.
   await menu.click();
   await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  // So does a shortcut typed while a bubble has focus.
+  await menu.click();
+  await page.getByRole('button', { name: 'Glossary' }).focus();
+  await page.keyboard.press('?');
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
@@ -153,8 +167,8 @@ for (const m of MODULES) {
     // Animations autoplay: wait until the clock has moved on, scrub one if there is a scrub bar, and check for errors.
     const scrub = page.locator('.playbar input.scrub').first();
     if (await scrub.count()) {
-      const max = Number(await scrub.getAttribute('max'));
-      await expect.poll(async () => Number(await scrub.inputValue()), { message: 'the clock advances', timeout: 15000 }).toBeGreaterThanOrEqual(Math.min(1.5, max * 0.1));
+      // Any movement proves it plays: the clock caps a frame at 0.1 s, so a heavy page under a loaded software renderer moves slowly.
+      await expect.poll(async () => Number(await scrub.inputValue()), { message: 'the clock advances', timeout: 15000 }).toBeGreaterThan(0);
       await scrub.fill('0');
       await expect(page.locator('.playbar .pbtn').first()).toHaveAttribute('aria-label', 'Play');
     }

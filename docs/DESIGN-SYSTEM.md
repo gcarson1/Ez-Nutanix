@@ -277,7 +277,7 @@ The one place a large rounded container (8px) is allowed: min-height 21rem, 2rem
 6. **Hands-on beats reading.** Every topic gets an activity that manipulates something (configure, wire, place, plan, diagnose) before a drill or a reference. Order activities most-hands-on first; references last.
 7. **Realistic artifacts.** Troubleshooting uses command output that matches real tools (`ipconfig`, `show spanning-tree`, `sshd` logs). Clues are highlighted only on request ("Highlight clues").
 8. **Misses come back.** Drills requeue missed items a few cards later; results offer "Retry the N missed" as the primary action.
-9. **Keyboard everywhere**: 1-9/letters answer, Enter checks/advances, arrows move, Space flips, F flags, Esc closes. Show hints only on desktop (`hide-sm`).
+9. **Keyboard everywhere**: 1-9/letters answer, Enter checks/advances, arrows move, Space flips, F flags, Esc closes.
 10. **Progress is explicit.** No hidden autosave dependency. A "Progress file" button is always in the bar (shows "Save progress" with a small ink square when there are unsaved changes), export/import JSON, plus copy/paste fallback for devices where downloads fail.
 11. **Destructive actions confirm** with a dialog that names the consequence ("Replace current progress?"), default focus on the confirm, "Keep going/Stay" as the safe text button.
 12. **Metrics must be meaningful.** "Exam readiness" weights each area by its real exam share rather than a flat average; copy beneath it explains the weighting in one line.

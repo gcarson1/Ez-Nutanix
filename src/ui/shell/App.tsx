@@ -185,16 +185,20 @@ function BarMenu({ items }: { items: Bubble[] }) {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape') {
+        // A shortcut typed on a bubble (? or J) opens a dialog: hand focus to the menu button first, so closing the dialog returns there, not to a bubble that is gone.
+        if (e.key.length === 1 && e.key !== ' ' && document.activeElement !== btn.current && ref.current?.contains(document.activeElement)) btn.current?.focus();
+        return;
+      }
       setOpen(false);
       btn.current?.focus();
       e.stopPropagation();
     };
-    document.addEventListener('mousedown', out);
+    document.addEventListener('pointerdown', out);
     document.addEventListener('focusin', out);
     document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener('mousedown', out);
+      document.removeEventListener('pointerdown', out);
       document.removeEventListener('focusin', out);
       document.removeEventListener('keydown', onKey, true);
     };

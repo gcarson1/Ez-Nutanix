@@ -46,7 +46,8 @@ export function Show({ top, children, foot, side, clock, release, license }: { t
   const [said, setSaid] = useState('');
   const lastStep = useRef(clock?.step?.index);
   const stepIndex = clock?.step?.index;
-  useEffect(() => {
+  // A layout effect: it compares at commit, before a later afterprint can move lastStep under it.
+  useLayoutEffect(() => {
     if (stepIndex === lastStep.current) return;
     lastStep.current = stepIndex;
     const st = stepIndex !== undefined ? clock?.steps?.[stepIndex - 1] : undefined;

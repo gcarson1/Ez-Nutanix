@@ -494,7 +494,6 @@ body { min-height: 100vh; }
   .bubble-tip kbd { display: none; }
 }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(-0.5rem) scale(0.9); } }
-@media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }
 .drawer-head > svg { width: 1.125rem; height: 1.125rem; flex: none; color: var(--ink-fg); }
 .drawer-head h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* diagrams render at most at their viewBox width, so 1 unit = 1 px and the type scale holds */
