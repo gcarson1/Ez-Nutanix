@@ -74,7 +74,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
   # A rolling release: the tested files of the newest push to main, at a link that never changes:
   # https://github.com/gcarson1/Ez-Nutanix/releases/download/latest/Nutanix-Architecture-Explorer.html
   release:
