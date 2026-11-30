@@ -111,6 +111,8 @@ export const SCENES: Scene[] = [
   { path: 'datalens', params: { tab: 'tier' }, group: 'Data Lens topics', label: 'Data age & tiering', words: 'smart tiering access patterns frequency hot warm cold data age auto tiering objects s3 stub' },
 
   // ── Data Path ──
+  { path: 'nci/datapath', group: 'Where data lives', label: 'HCI', words: 'hyperconverged local drives replication factor' },
+  { path: 'nci/datapath', params: { where: 'ext' }, group: 'Where data lives', label: 'External array', words: 'external storage array nvme tcp powerflex powerstore flasharray sdc compute only io path' },
   { path: 'nci/datapath', group: 'What happens', label: 'Small write', words: 'random write oplog io path' },
   { path: 'nci/datapath', params: { m: 'ws' }, group: 'What happens', label: 'Large sequential write', words: 'extent store bypass oplog' },
   { path: 'nci/datapath', params: { m: 'rd' }, group: 'What happens', label: 'Read', words: 'read path cache' },

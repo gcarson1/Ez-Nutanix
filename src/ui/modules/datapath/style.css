@@ -28,3 +28,8 @@
   .diagram-scroll > .dp-svg { min-width: 48rem; }
 }
 .dp-loc { max-width: 44rem; margin: 0 auto; }
+
+/* External array (external.tsx) */
+.diagram .dpx-net { stroke: var(--line-2); stroke-width: 3; }
+.diagram .dpx-link { stroke: var(--line-2); stroke-width: 1.5; }
+.diagram .dpx-array { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.5; }

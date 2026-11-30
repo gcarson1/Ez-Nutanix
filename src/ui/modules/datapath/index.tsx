@@ -1,6 +1,7 @@
 // Data Path: looping write and read animations (RF2/RF3) and the data-locality sequence
 // after a live migration. All behavior comes from src/engine/datapath.ts; this file only
 // draws it.
+import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { useEnum } from '../../../state/route';
 import { brisk, paced, readSecs, useClock, useRestartOn } from '../../components/clock';
@@ -22,6 +23,7 @@ import {
   type ReadSource,
 } from '../../../engine/datapath';
 import type { RF } from '../../../engine/rules';
+import { ExternalPath } from './external';
 import './style.css';
 
 type Mode = 'wr' | 'ws' | 'rd' | 'loc';
@@ -350,7 +352,26 @@ const WHY: Record<Mode, string> = {
   loc: 'Eight extents stand in for the VM’s hot data and latency is in relative units. AOS moves data only when it is read, and after repeated reads (documented as 3 touches for random or 10 for sequential reads within 10 minutes); here each extent moves after one read.',
 };
 
+type Where = 'hci' | 'ext';
+
+/** HCI (the data on the cluster's own drives, with RF copies) or an external array (the data on the array). */
 export default function Datapath() {
+  const [where, setWhere] = useEnum<Where>('where', 'hci', ['hci', 'ext']);
+  const pick = (
+    <Choice<Where>
+      label="Where data lives"
+      value={where}
+      onChange={setWhere}
+      options={[
+        { value: 'hci', label: 'HCI' },
+        { value: 'ext', label: 'External array' },
+      ]}
+    />
+  );
+  return where === 'ext' ? <ExternalPath where={pick} /> : <HciPath where={pick} />;
+}
+
+function HciPath({ where }: { where: ComponentChildren }) {
   const [mode, setMode] = useEnum<Mode>('m', 'wr', MODES);
   const [rfS, setRf] = useEnum<'2' | '3'>('drf', '2', ['2', '3']);
   const rf = Number(rfS) as RF;
@@ -387,6 +408,7 @@ export default function Datapath() {
     <Show clock={clock}
       top={
         <>
+          {where}
           <Choice<Mode>
             label="What happens"
             value={mode}

@@ -27,8 +27,8 @@ export function ProductFacts({ release, license }: { release: Fact; license: Fac
   );
 }
 
-/** `release` and `license` replace the page's facts for a tab or scene that needs something more specific. */
-export function Show({ top, children, foot, side, clock, release, license }: { top?: ComponentChildren; children: ComponentChildren; foot?: ComponentChildren; side?: ComponentChildren; clock?: Clock; release?: Fact; license?: Fact }) {
+/** `release`, `license` and `about` replace the page's facts and summary for a tab or scene that needs something more specific. */
+export function Show({ top, children, foot, side, clock, release, license, about }: { top?: ComponentChildren; children: ComponentChildren; foot?: ComponentChildren; side?: ComponentChildren; clock?: Clock; release?: Fact; license?: Fact; about?: string }) {
   const info = useContext(ModuleInfo);
   const root = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
@@ -173,7 +173,7 @@ export function Show({ top, children, foot, side, clock, release, license }: { t
         {info && (
           <section class="side-about">
             <h2>About</h2>
-            <p>{info.summary}</p>
+            <p>{about ?? info.summary}</p>
           </section>
         )}
       </aside>

@@ -771,3 +771,18 @@ test('F turns on the stage: the bar folds into a pill, the footer goes, and no m
   await expect(page.locator('.foot-bar')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('data path: an external array keeps the data, and the CVM still carries the write there', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/nci/datapath`);
+  await page.getByRole('group', { name: 'Where data lives' }).getByRole('button', { name: 'External array' }).click();
+  await expect(page).toHaveURL(/where=ext/);
+  await expect(page.getByRole('group', { name: 'What happens' }), 'the HCI choices go').toHaveCount(0);
+  await expect(page.locator('.show-side')).toContainText('NCI Compute (NCI-C)');
+  await expect(page.locator('.show-side')).toContainText('Copies on other nodes');
+  await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /Done/ }).click();
+  await expect(page.locator('.show-side')).toContainText('Yes');
+  await page.getByRole('group', { name: 'Where data lives' }).getByRole('button', { name: 'HCI' }).click();
+  await expect(page.getByRole('group', { name: 'What happens' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
