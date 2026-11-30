@@ -41,6 +41,7 @@ export const content: ModuleContent = {
     },
   ],
   next: [
+    'Play the Overview first: six scenes from three storage silos, each run its own way, to one platform for files, blocks and objects.',
     'On the Files · SMB / NFS tab, play File server 3 FSVMs and pause on A survivor takes over.',
     'Switch File server to 1 FSVM to show that the only FSVM fails with nothing to take over.',
     'On the Volumes · iSCSI block tab, pause on Host redirected.',

@@ -30,7 +30,8 @@ test('works inside an about:srcdoc preview frame', async ({ page }) => {
   await metro.click();
   await expect(metro).toHaveAttribute('aria-pressed', 'true');
 
-  // Back still works through the in-memory route.
+  // Back (in the top bar's menu) still works through the in-memory route.
+  await app.getByRole('button', { name: 'Menu' }).click();
   await app.getByRole('button', { name: 'Back to Nutanix Cloud Infrastructure' }).click();
   await expect(app.locator('.mod-head h1')).toHaveText('Nutanix Cloud Infrastructure');
 

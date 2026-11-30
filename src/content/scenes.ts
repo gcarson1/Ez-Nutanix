@@ -195,11 +195,12 @@ export const SCENES: Scene[] = [
   { path: 'partial', params: { go: 'conv', tab: 'esxi' }, group: 'Path', label: 'Convert to AHV later', words: 'conversion vmware' },
 
   // ── Unified Storage ──
-  { path: 'storage', group: 'Storage services', label: 'Files · SMB / NFS', words: 'nutanix files file server nas share' },
+  { path: 'storage', group: 'Storage services', label: 'Overview', words: 'nus unified storage silos nas filer san array object store consolidate one platform' },
+  { path: 'storage', params: { tab: 'files' }, group: 'Storage services', label: 'Files · SMB / NFS', words: 'nutanix files file server nas share' },
   { path: 'storage', params: { tab: 'vol' }, group: 'Storage services', label: 'Volumes · iSCSI block', words: 'nutanix volumes block storage lun' },
   { path: 'storage', params: { tab: 'obj' }, group: 'Storage services', label: 'Objects · S3', words: 'nutanix objects object storage bucket' },
-  { path: 'storage', group: 'File server', label: '3 FSVMs', words: 'file server vm' },
-  { path: 'storage', params: { fv: '1' }, group: 'File server', label: '1 FSVM', words: 'file server vm single' },
+  { path: 'storage', params: { tab: 'files' }, group: 'File server', label: '3 FSVMs', words: 'file server vm' },
+  { path: 'storage', params: { tab: 'files', fv: '1' }, group: 'File server', label: '1 FSVM', words: 'file server vm single' },
 ];
 
 /** Extra terms for whole modules, never shown: other names people use for what a module covers. */

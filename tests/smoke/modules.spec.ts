@@ -61,17 +61,53 @@ test('guided tour walks the panes, and its card never covers the part it describ
   }
 });
 
-test('the theme button opens a menu with dark and light', async ({ page }) => {
+test('the menu button drops the top bar actions as bubbles', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(FILE);
-  await page.getByRole('button', { name: 'Theme' }).click();
-  const menu = page.getByRole('menu', { name: 'Theme' });
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(2);
+  await page.goto(`${FILE}#/nci/cluster`);
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const bubbles = page.getByRole('group', { name: 'Menu' }).getByRole('button');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await menu.click();
+  await expect(bubbles).toHaveCount(5);
+  // Esc closes it, keeps focus on the menu button and stays on the page.
+  await page.keyboard.press('Escape');
+  await expect(bubbles).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await expect(page).toHaveURL(/#\/nci\/cluster$/);
+  // The theme bubble is a toggle: one click turns dark on and closes the menu.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await menu.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await menu.click();
+  await page.getByRole('button', { name: 'Dark theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(menu).toHaveCount(0);
+  await expect(bubbles).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  // A dialog opened from a bubble hands focus back to the menu button.
+  await menu.click();
+  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  // On the home page there is nothing to go back to.
+  await page.goto(FILE);
+  await menu.click();
+  await expect(bubbles).toHaveCount(4);
   expect(errors).toEqual([]);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('each menu bubble carries its name, and tapping the name runs that bubble', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(`${FILE}#/nci/cluster`);
+    expect(await page.evaluate(() => matchMedia('(hover: none)').matches), 'a touch screen cannot hover').toBe(true);
+    await page.getByRole('button', { name: 'Menu' }).tap();
+    // The name lies over the Lab's scenario buttons: the tap must land on the bubble, not on them.
+    await page.locator('.bubble[aria-label="Glossary"] .bubble-tip').tap();
+    await expect(page.getByRole('complementary', { name: 'Glossary' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/nci\/cluster$/);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('presenter, glossary and shortcuts open from the keyboard', async ({ page }) => {
@@ -410,6 +446,28 @@ test('Enterprise AI opens on the Overview, which ends with every team on one pla
   // ...and its choice does not trap the page there: the Overview tab still opens the Overview.
   await page.getByRole('tablist', { name: 'Enterprise AI topics' }).getByRole('tab', { name: 'Overview' }).click();
   await expect(page.getByRole('tablist', { name: 'Enterprise AI topics' }).getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('Unified Storage opens on the Overview, and an old File server link still opens Files', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/storage`);
+  const tabs = page.getByRole('tablist', { name: 'Storage services' });
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  expect(await page.locator('.steps li').count()).toBe(6);
+  await page.locator('.playbar input.scrub').evaluate((r: HTMLInputElement) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(r, r.max);
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(page.locator('.show-main .follow-k')).toHaveText('The outcome');
+  await expect(page.locator('.show-foot .kpis')).toContainText('Through LCM');
+  // A link from before the Overview still opens Files with its choice picked.
+  await page.goto(`${FILE}#/storage?fv=1`);
+  await expect(tabs.getByRole('tab', { name: 'Files · SMB / NFS' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('group', { name: 'File server' }).getByRole('button', { name: '1 FSVM', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // ...and its choice does not trap the page there: the Overview tab still opens the Overview.
+  await tabs.getByRole('tab', { name: 'Overview' }).click();
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
   expect(errors).toEqual([]);
 });
 

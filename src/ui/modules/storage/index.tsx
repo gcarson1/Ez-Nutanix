@@ -1,15 +1,16 @@
-// Nutanix Unified Storage: Files (an FSVM fails and a survivor takes over its folders), Volumes
-// (an iSCSI host is redirected to a healthy CVM) and Objects (a lifecycle rule tiers old objects
-// to a cheaper S3-compatible store). Each tab is one looping picture; the models are in engine/unistore.ts.
+// Nutanix Unified Storage: an Overview pitch (overview.tsx), then Files (an FSVM fails and a survivor
+// takes over its folders), Volumes (an iSCSI host is redirected to a healthy CVM) and Objects (a lifecycle
+// rule tiers old objects to a cheaper S3-compatible store). Each tab is one looping picture; the models are in engine/unistore.ts.
 import { useMemo } from 'preact/hooks';
-import { useEnum } from '../../../state/route';
+import { setParams, useEnum, useRoute } from '../../../state/route';
 import { paced, stepsFrom, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, ease, flowDots, pathLength, phaseAt, prog, Tabs } from '../../components/show';
 import { iscsiTargets, loadPerFsvm, makeFiles, ownership, tierSplit } from '../../../engine/unistore';
+import { OverviewView } from './overview';
 import './style.css';
 
-type Svc = 'files' | 'vol' | 'obj';
+type Svc = 'ov' | 'files' | 'vol' | 'obj';
 type Cap = { tone: Tone | 'ink'; k: string; text: string };
 
 const W = 960;
@@ -553,15 +554,23 @@ function Objects() {
 }
 
 const TABS: [Svc, string][] = [
+  ['ov', 'Overview'],
   ['files', 'Files · SMB / NFS'],
   ['vol', 'Volumes · iSCSI block'],
   ['obj', 'Objects · S3'],
 ];
 
 export default function Storage() {
-  const [tab, setTab] = useEnum<Svc>('tab', 'files', ['files', 'vol', 'obj']);
+  // Links from before the Overview (#/storage?fv=1) pick a Files choice with no tab: keep opening Files.
+  const { params } = useRoute();
+  const choice = params.fv !== undefined;
+  const old = params.tab === undefined && choice;
+  const [tab, setTab] = useEnum<Svc>('tab', old ? 'files' : 'ov', ['ov', 'files', 'vol', 'obj']);
+  // Overview is the default, so the URL leaves it out; with a Files choice in the URL, say it outright so the link is not read as an old one.
+  const pick = (v: Svc) => (v === 'ov' && choice ? setParams({ tab: 'ov' }) : setTab(v));
   return (
-    <Tabs label="Storage services" value={tab} tabs={TABS.map(([id, label]) => ({ id, label }))} onChange={setTab}>
+    <Tabs label="Storage services" value={tab} tabs={TABS.map(([id, label]) => ({ id, label }))} onChange={pick}>
+      {tab === 'ov' && <OverviewView />}
       {tab === 'files' && <Files />}
       {tab === 'vol' && <Volumes />}
       {tab === 'obj' && <Objects />}

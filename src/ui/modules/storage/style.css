@@ -16,3 +16,27 @@
 .diagram .sto-row { fill: var(--bg-3); stroke: var(--line-2); stroke-width: 0.75; }
 .diagram .sto-row.match { stroke: var(--flow); stroke-width: 1.25; }
 .diagram .sto-row.tiered { fill: var(--flow-bg); stroke: var(--flow); }
+/* Overview (overview.tsx), drawn like Kubernetes Platform's */
+.diagram .sto-silo { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
+.diagram .sto-job { fill: var(--bg-3); stroke: var(--line-2); }
+.diagram .sto-warn { fill: var(--warn); }
+.diagram .sto-tick { fill: var(--line-2); }
+.diagram .sto-layer { fill: var(--ink-soft); stroke: var(--ink); stroke-width: 1.5; }
+.diagram .sto-tile { fill: var(--bg); stroke: var(--ink-line); }
+.diagram .sto-tile.on { fill: var(--ink); stroke: var(--ink); }
+.diagram text.sto-tile-t { font-weight: 650; }
+.diagram text.sto-tile-s { fill: var(--muted); }
+.diagram text.sto-tile-t.on, .diagram text.sto-tile-s.on { fill: #fff; }
+.diagram .sto-link { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+/* Purple text uses --ink-fg: plain --ink is under 4.5:1 on the dark fabric. */
+.diagram text.sto-ink { fill: var(--ink-fg); }
+.diagram .sto-card { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
+.diagram .sto-node { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
+.diagram .sto-node.up { stroke: var(--ok); stroke-width: 2; }
+.diagram .sto-drive { fill: var(--bg-3); stroke: var(--line-2); }
+.diagram .sto-pill { fill: var(--bg); stroke: var(--line-2); }
+.diagram .sto-pill.on { stroke: var(--ok); fill: var(--ok-bg, var(--bg)); }
+.sto-also ul { list-style: none; padding: 0; margin: var(--sp-2) 0 0; display: grid; gap: var(--sp-2); }
+.sto-also li { margin: 0; }
+.sto-also li b { font-size: var(--fs-14); font-weight: 600; color: var(--text); }
+.sto-also li p { margin: 0; }

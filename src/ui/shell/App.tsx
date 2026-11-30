@@ -1,7 +1,7 @@
 // App shell: top bar with breadcrumbs, the landing slide or the active module, presenter
 // panel, glossary, shortcuts and about dialogs, toasts and global keyboard shortcuts.
 import { Fragment, type ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoute, getRoute, replacePath } from '../../state/route';
 import { MODULES, findModule, type ModuleDef } from '../modules/registry';
 import { GLOSSARY } from '../../content/glossary';
@@ -170,62 +170,67 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
   );
 }
 
-/** The theme button: a menu with dark or light. */
-function ThemeMenu({ theme, onTheme }: { theme: 'dark' | 'light'; onTheme: (t: 'dark' | 'light') => void }) {
+type Bubble = { label: string; icon: string; keys: string; pressed?: boolean; run: () => void };
+
+/** The top bar's actions behind one round menu button: they drop down as separate bubbles. */
+function BarMenu({ items }: { items: Bubble[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const close = () => {
-    setOpen(false);
-    (ref.current?.querySelector('.theme-btn') as HTMLElement | null)?.focus();
-  };
-  useEffect(() => {
+  const btn = useRef<HTMLButtonElement>(null);
+  // A layout effect, so the listeners are there before the next key: an Esc pressed at once must not reach the page's Esc (up a level).
+  useLayoutEffect(() => {
     if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    // A click or focus anywhere else closes it (focusin, not focusout: Safari gives a clicked button no focus).
+    const out = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        close();
-        e.stopPropagation();
-      }
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      btn.current?.focus();
+      e.stopPropagation();
     };
-    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('mousedown', out);
+    document.addEventListener('focusin', out);
     document.addEventListener('keydown', onKey, true);
-    (ref.current?.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus();
     return () => {
-      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('mousedown', out);
+      document.removeEventListener('focusin', out);
       document.removeEventListener('keydown', onKey, true);
     };
   }, [open]);
-  const move = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('.speed-opt') ?? [])];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-    e.preventDefault();
-  };
   return (
-    <div class="speed theme-menu" ref={ref}>
-      <button type="button" class="icon-btn theme-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Theme" title="Theme (T switches it)">
-        <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+    <div class="bar-menu" ref={ref}>
+      <button type="button" class="menu-btn" ref={btn} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Menu" title="Menu">
+        {open ? (
+          <Icon name="x" />
+        ) : (
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 9h14M5 15h9" />
+          </svg>
+        )}
       </button>
       {open && (
-        <div class="speed-menu" role="menu" aria-label="Theme" onKeyDown={move}>
-          <div class="speed-h">Theme</div>
-          {(['dark', 'light'] as const).map((v) => (
+        <div class="bubbles" role="group" aria-label="Menu">
+          {items.map((b, i) => (
             <button
-              key={v}
+              key={b.label}
               type="button"
-              class="speed-opt"
-              role="menuitemradio"
-              aria-checked={theme === v}
+              class="bubble"
+              style={{ '--i': i }}
+              aria-label={b.label}
+              aria-pressed={b.pressed}
               onClick={() => {
-                onTheme(v);
-                close();
+                // Focus the menu button first, so a dialog the action opens hands focus back to it.
+                btn.current?.focus();
+                setOpen(false);
+                b.run();
               }}
             >
-              <span class="speed-mark">{theme === v ? '✓' : ''}</span>
-              {v === 'dark' ? 'Dark' : 'Light'}
+              <Icon name={b.icon} />
+              <span class="bubble-tip" aria-hidden="true">
+                {b.label} <kbd>{b.keys}</kbd>
+              </span>
             </button>
           ))}
         </div>
@@ -468,8 +473,7 @@ export function App() {
       <header class="bar">
         <div class="bar-in wide">
           <button type="button" class="brandmark" onClick={() => go('')} title="Back to platform">
-            <i />
-            <span class="hide-sm">Architecture Explorer</span>
+            Architecture Explorer
           </button>
           {def && (
             <nav class="crumbs" aria-label="Breadcrumb">
@@ -495,27 +499,15 @@ export function App() {
           )}
           <span class="spacer" />
           <Search />
-          <div class="bar-r hstack">
-            {def && (
-              <button type="button" class="tbtn" onClick={() => goUp(def.parent)} title={`Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`} aria-label={`Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`}>
-                <Icon name="back" />
-                <span class="lbl">{def.parent ? 'Back' : 'Back to platform'}</span>
-              </button>
-            )}
-            <button type="button" class={`tbtn${panel === 'presenter' ? ' on' : ''}`} onClick={() => setPanel(panel === 'presenter' ? null : 'presenter')} title="Presenter notes (P)" aria-pressed={panel === 'presenter'}>
-              <Icon name="podium" />
-              <span class="lbl wide-only">Notes</span>
-            </button>
-            <button type="button" class={`tbtn${panel === 'glossary' ? ' on' : ''}`} onClick={() => setPanel(panel === 'glossary' ? null : 'glossary')} title="Glossary (G)" aria-pressed={panel === 'glossary'}>
-              <Icon name="book" />
-              <span class="lbl wide-only">Glossary</span>
-            </button>
-            <button type="button" class="tbtn" onClick={() => setDialog('keys')} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
-              <Icon name="keyboard" />
-              <span class="lbl wide-only">Shortcuts</span>
-            </button>
-            <ThemeMenu theme={theme} onTheme={setTheme} />
-          </div>
+          <BarMenu
+            items={[
+              ...(def ? [{ label: `Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`, icon: 'back', keys: 'Esc', run: () => goUp(def.parent) }] : []),
+              { label: 'Presenter notes', icon: 'podium', keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
+              { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
+              { label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') },
+              { label: 'Dark theme', icon: 'moon', keys: 'T', pressed: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+            ]}
+          />
         </div>
       </header>
 
