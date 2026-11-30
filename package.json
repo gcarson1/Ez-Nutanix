@@ -6,7 +6,8 @@
   "description": "Single-file interactive explainer of the Nutanix platform for live customer presentations.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-build.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/check-build.mjs && vite build --mode customer && node scripts/check-build.mjs customer",
+    "build:customer": "vite build --mode customer && node scripts/check-build.mjs customer",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",

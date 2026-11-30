@@ -104,7 +104,8 @@ function Drawer({ title, onClose, children, icon }: { title: string; onClose: ()
 
 const LANDING_NOTES = {
   title: 'Platform overview',
-  talk: [
+  // The customer build leaves the coaching out of the file (the modules' own is stripped at build time).
+  talk: __CUSTOMER__ ? [] : [
     'One platform for every workload: VMs, containers, databases, files and objects, and AI, on premises, at the edge and in public cloud.',
     'Talk bottom-up: the infrastructure (NCI) first, then the services that run on it, then the management layer above many clusters.',
     'Every pane opens a module that shows how that part works, with one or two choices and a short looping animation.',
@@ -114,9 +115,12 @@ const LANDING_NOTES = {
     { q: 'Do we have to run AHV?', a: 'No. Nutanix clusters also support VMware ESXi, but some features covered here (for example Flow and some DR options) are AHV-only or work differently on ESXi.' },
     { q: 'Can we start small?', a: 'Yes. Clusters start at one to three nodes for edge sites and grow a node at a time.' },
   ],
-  next: ['Open Nutanix Cloud Infrastructure and start with Legacy vs Nutanix HCI.', 'Open Cluster & DSF Lab and pick VM failover.', 'Then open Disaster Recovery.'],
+  next: __CUSTOMER__ ? [] : ['Open Nutanix Cloud Infrastructure and start with Legacy vs Nutanix HCI.', 'Open Cluster & DSF Lab and pick VM failover.', 'Then open Disaster Recovery.'],
   then: ['nci', 'nci/hci', 'nci/cluster', 'nci/dr'],
 };
+
+/** The P panel: presenter notes for SEs, plain notes (key numbers, questions, links) in the customer build. */
+const NOTES = __CUSTOMER__ ? { label: 'Notes', title: 'Notes', icon: 'info' } : { label: 'Presenter notes', title: 'Presenter', icon: 'podium' };
 
 function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () => void }) {
   const c = def?.content;
@@ -125,13 +129,17 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
   const next = c?.next.length ? c.next : LANDING_NOTES.next;
   const then = (c ? c.then ?? [] : LANDING_NOTES.then).map(findModule).filter((m): m is ModuleDef => !!m);
   return (
-    <Drawer title={`Presenter · ${c?.title ?? LANDING_NOTES.title}`} onClose={onClose} icon="podium">
-      <h3>Talk track</h3>
-      <ul>
-        {talk.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ul>
+    <Drawer title={`${NOTES.title} · ${c?.title ?? LANDING_NOTES.title}`} onClose={onClose} icon={NOTES.icon}>
+      {!__CUSTOMER__ && talk.length > 0 && (
+        <>
+          <h3>Talk track</h3>
+          <ul>
+            {talk.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {!!c?.numbers.length && (
         <>
           <h3>Key numbers</h3>
@@ -143,19 +151,23 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
           ))}
         </>
       )}
-      <h3>Likely questions</h3>
+      <h3>{__CUSTOMER__ ? 'Questions' : 'Likely questions'}</h3>
       {qa.map((x) => (
         <div class="qa" key={x.q}>
           <div class="q">{x.q}</div>
           <div class="a">{x.a}</div>
         </div>
       ))}
-      <h3>What to click next</h3>
-      <ol>
-        {next.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ol>
+      {!__CUSTOMER__ && next.length > 0 && (
+        <>
+          <h3>What to click next</h3>
+          <ol>
+            {next.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ol>
+        </>
+      )}
       {then.length > 0 && (
         <div class="drawer-links">
           {then.map((m) => (
@@ -270,7 +282,7 @@ function Glossary({ onClose }: { onClose: () => void }) {
 
 const SHORTCUTS: [string, string][] = [
   ['/', 'Search modules and settings'],
-  ['P', 'Presenter notes'],
+  ['P', NOTES.label],
   ['G', 'Glossary'],
   ['?', 'This list'],
   ['Space', 'Pause / play the animation'],
@@ -506,7 +518,7 @@ export function App() {
           <BarMenu
             items={[
               ...(def ? [{ label: `Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`, icon: 'back', keys: 'Esc', run: () => goUp(def.parent) }] : []),
-              { label: 'Presenter notes', icon: 'podium', keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
+              { label: NOTES.label, icon: NOTES.icon, keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
               { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
               { label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') },
               { label: 'Dark theme', icon: 'moon', keys: 'T', pressed: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },

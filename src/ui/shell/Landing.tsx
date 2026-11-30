@@ -251,7 +251,7 @@ export function Landing() {
         </Band>
 
         <p class="hm-hint">
-          Click any card to see how it works. Press <kbd>?</kbd> for shortcuts and <kbd>P</kbd> for presenter notes.
+          Click any card to see how it works. Press <kbd>?</kbd> for shortcuts and <kbd>P</kbd> for {__CUSTOMER__ ? 'notes' : 'presenter notes'}.
         </p>
       </div>
 
