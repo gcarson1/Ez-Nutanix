@@ -72,6 +72,9 @@ export function Search() {
   useEffect(() => {
     focusSearch = () => {
       setOpen(true);
+      // At once where the field is already showing, so keys typed straight after / land in it; again
+      // after a frame for narrow screens, where the field appears only once it is open.
+      input.current?.focus();
       requestAnimationFrame(() => {
         input.current?.focus();
         input.current?.select();

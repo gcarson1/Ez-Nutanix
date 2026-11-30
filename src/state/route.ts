@@ -81,6 +81,8 @@ function writeHash(hash: string, push: boolean) {
 
 /** Go to a module. Pushes a history entry. */
 export function navigate(path: string, params: Record<string, string> = {}) {
+  // A deck (see shell/deck.tsx) rides along on every route until it is ended.
+  if (current.params.deck && !('deck' in params)) params = { ...params, deck: current.params.deck };
   const next = buildHash(path, params);
   if (buildHash(current.path, current.params) === next && location.hash === next) return;
   current = { path, params };

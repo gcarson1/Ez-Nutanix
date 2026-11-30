@@ -11,6 +11,7 @@ import googleCloudLogo from '../../assets/logos/google-cloud-icon.svg';
 import { Logo, type Vendor } from '../components/logos';
 import { findModule } from '../modules/registry';
 import { go } from './nav';
+import { Tracks } from './deck';
 
 interface Card {
   id: string;
@@ -193,6 +194,7 @@ export function Landing() {
               Take the tour
             </button>
           )}
+          {tour === null && <Tracks />}
         </div>
 
         <div class="hm-stack">

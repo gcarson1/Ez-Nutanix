@@ -50,6 +50,7 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 | Left / Right | Scrub the animation a step at a time (a fortieth of the loop); with Shift, jump to the previous or next caption |
 | < / > | Slower or faster playback |
 | T | Light or dark theme (light by default, remembered in this browser) |
+| Page Up / Page Down | Previous or next module while a deck is on (what presenter clickers send) |
 | F | Full screen stage: the top bar folds into two round buttons (exit and menu), the footer goes and the picture takes the height; it fits 1280x720 without scrolling |
 | Esc | Close a panel or dialog, leave the stage, or go back one level |
 
@@ -63,6 +64,7 @@ Tips:
 - Click a step in the list to jump to it.
 - The **Cluster & DSF Lab** is one fixed 4-node cluster with six scenarios: data placement, live migration, planned shutdown, VM failover, drive failure and CVM fails.
 - On Protection & Capacity, the Copies tab's **Copies** and **Nodes** choices set the cluster to match the customer (RF2 or RF3, 3 to 12 nodes). Its other tabs show erasure coding and block and rack awareness.
+- **Decks**: the home page's **Tracks** button starts a preset talk (VMware exit, Ransomware resilience, Kubernetes and AI, Day-2 operations), or press **Add to deck** in any module's header to build your own. The deck rides along in the link (`?deck=nci/hci,partial,...`), the header shows Previous · 2 of 5 · Next and End, and the same link is the follow-up to send.
 - Everything you change is kept in the address bar (`#/nci/capacity?nodes=8&rf=3`), so the page's link points to exactly the scenario you showed.
 - Anything simplified carries an **Illustrative** tag; hover it to see what was simplified. Reduced-motion users get stills that show each story's outcome.
 

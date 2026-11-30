@@ -5,6 +5,8 @@ import {
   BookOpen,
   Check,
   ChevronLeft,
+  ChevronRight,
+  ListOrdered,
   CircleCheck,
   CircleX,
   Cloud,
@@ -55,6 +57,8 @@ import {
 
 const I: Record<string, LucideIcon> = {
   back: ChevronLeft,
+  next: ChevronRight,
+  list: ListOrdered,
   play: Play,
   printer: Printer,
   pause: Pause,

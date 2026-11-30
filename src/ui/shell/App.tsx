@@ -14,6 +14,7 @@ import { Landing } from './Landing';
 import { CONFIG, VERSION } from './config';
 import { go, goUp } from './nav';
 import { Search, openSearch } from './Search';
+import { DeckNav, stepDeck } from './deck';
 
 // ── toast ──
 let pushToast: (msg: string) => void = () => undefined;
@@ -292,6 +293,7 @@ const SHORTCUTS: [string, string][] = [
   ['J', 'Jump to a module'],
   ['T', 'Light / dark theme'],
   ['F', 'Full screen'],
+  ['PgUp PgDn', 'Previous / next module in a deck'],
   ['Esc', 'Close panel, or go up a level'],
 ];
 
@@ -359,6 +361,7 @@ function ModuleView({ def }: { def: ModuleDef }) {
             {c.title}
           </h1>
         </div>
+        <DeckNav />
         <button type="button" class="btn print-btn" onClick={() => window.print()} title="Print this page, or save it as a PDF to leave behind">
           <Icon name="printer" />
           Print
@@ -503,6 +506,8 @@ export function App() {
       else if (k === 'f' || k === 'F') s.toggleStage();
       else if (s.dialog) return;
       else if (k === '/') openSearch();
+      // Presenter clickers send Page Up and Page Down; while a deck is on they step through it.
+      else if ((k === 'PageDown' || k === 'PageUp') && stepDeck(k === 'PageDown' ? 1 : -1)) e.preventDefault();
       // Space pauses unless it would press a button, but a choice, tab, Edge table cell or step that is already selected
       // has nothing left to press, so presenters can click one and hold or resume a frame with Space.
       else if (k === ' ' && (t.tagName !== 'BUTTON' || t.closest('.seg [aria-pressed="true"], .edge-cell[aria-pressed="true"], [role="tab"][aria-selected="true"], [aria-current="step"]')) && simKey('toggle')) e.preventDefault();
