@@ -2,7 +2,7 @@
 // panel, glossary, shortcuts and about dialogs, toasts and global keyboard shortcuts.
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useRoute, getRoute, replacePath } from '../../state/route';
+import { useRoute, getRoute, replacePath, buildHash, RouteOverride } from '../../state/route';
 import { MODULES, findModule, type ModuleDef } from '../modules/registry';
 import { GLOSSARY } from '../../content/glossary';
 import { Icon } from '../components/Icon';
@@ -347,32 +347,71 @@ function About({ onClose }: { onClose: () => void }) {
 }
 
 // ── module frame ──
-function ModuleView({ def }: { def: ModuleDef }) {
+/** The link to this exact view on the hosted copy, for a printout (without the deck, which is the presenter's). */
+function hostedLink(path: string, params: Record<string, string>): string {
+  const { deck: _deck, ...rest } = params;
+  return CONFIG.url + buildHash(path, rest);
+}
+
+/** `printed`: one page of a printed deck, with no header buttons and no focus or view-transition name. */
+function ModuleView({ def, printed }: { def: ModuleDef; printed?: boolean }) {
   const c = def.content;
   const { Component } = def;
+  const route = useRoute();
   const h1 = useRef<HTMLHeadingElement>(null);
   // Screen readers announce the new page; preventScroll keeps the view where navigation put it.
-  useEffect(() => h1.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    if (!printed) h1.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <div class="mod">
-      <header class="mod-head" style={{ viewTransitionName: 'hero' }}>
+      <header class="mod-head" style={printed ? undefined : { viewTransitionName: 'hero' }}>
         <div>
           <h1 tabIndex={-1} ref={h1}>
             {c.title}
           </h1>
         </div>
-        <DeckNav />
-        <button type="button" class="btn print-btn" onClick={() => window.print()} title="Print this page, or save it as a PDF to leave behind">
-          <Icon name="printer" />
-          Print
-        </button>
+        {!printed && (
+          <>
+            <DeckNav />
+            <button type="button" class="btn print-btn" onClick={() => window.print()} title="Print this page, or save it as a PDF to leave behind">
+              <Icon name="printer" />
+              Print
+            </button>
+          </>
+        )}
       </header>
       <ModuleInfo.Provider value={{ summary: c.summary, facts: c.facts }}>
         <Component />
       </ModuleInfo.Provider>
       <p class="print-foot">
-        Nutanix Architecture Explorer, version {VERSION.slice(1)}. Facts checked on {CONFIG.factsCheckedOn}. {CONFIG.disclaimer}
+        Open this view at <span class="print-link">{hostedLink(c.path, route.path === c.path ? route.params : {})}</span>. Nutanix Architecture Explorer, version {VERSION.slice(1)}. Facts checked on {CONFIG.factsCheckedOn}. {CONFIG.disclaimer}
       </p>
+    </div>
+  );
+}
+
+/** A printed deck: each module on its own page, in order. The page on screen keeps its choices; the rest print as they open. */
+function DeckPages({ paths, onDone }: { paths: string[]; onDone: () => void }) {
+  const route = useRoute();
+  return (
+    <div class="deck-print">
+      <div class="deck-print-bar">
+        <span>Printing {paths.length} modules</span>
+        <button type="button" class="btn" onClick={onDone}>
+          Done
+        </button>
+      </div>
+      {paths.map((p) => {
+        const d = findModule(p);
+        return (
+          d && (
+            <RouteOverride.Provider key={p} value={{ path: p, params: p === route.path ? route.params : {} }}>
+              <ModuleView def={d} printed />
+            </RouteOverride.Provider>
+          )
+        );
+      })}
     </div>
   );
 }
@@ -408,6 +447,24 @@ export function App() {
   const def = route.path ? findModule(route.path) : undefined;
   const [panel, setPanel] = useState<Panel>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // Print deck (shell/deck.tsx): render the deck's modules in place of the page, print, and put the page back.
+  const [deckPrint, setDeckPrint] = useState<string[] | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setDeckPrint((e as CustomEvent<string[]>).detail);
+    window.addEventListener('nax-print-deck', on);
+    return () => window.removeEventListener('nax-print-deck', on);
+  }, []);
+  useEffect(() => {
+    if (!deckPrint) return;
+    const done = () => setDeckPrint(null);
+    window.addEventListener('afterprint', done);
+    // Two frames, so every module has rendered and registered the handlers that hold its outcome frame.
+    let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => window.print())));
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('afterprint', done);
+    };
+  }, [deckPrint]);
   // Stage (F): the browser's full screen when it allows it, and in any case the top bar folds into a pill and the footer goes.
   const [stage, setStage] = useState(false);
   const toggleStage = () => {
@@ -573,7 +630,7 @@ export function App() {
       </header>
 
       <main class={`page${route.path ? '' : ' home'}`} id="main">
-        {def ? <ModuleView def={def} key={def.content.path} /> : route.path ? <NotFound /> : <Landing />}
+        {deckPrint ? <DeckPages paths={deckPrint} onDone={() => setDeckPrint(null)} /> : def ? <ModuleView def={def} key={def.content.path} /> : route.path ? <NotFound /> : <Landing />}
       </main>
 
       <footer class="foot-bar">

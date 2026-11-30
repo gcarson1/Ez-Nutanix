@@ -3,7 +3,8 @@
 //
 // Navigation between modules pushes history (so the browser Back button works);
 // tweaking a control replaces the current entry (so history isn't spammed).
-import { useEffect, useState } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useEffect, useState } from 'preact/hooks';
 
 export interface Route {
   path: string; // e.g. "nci/cluster" ("" = landing)
@@ -136,7 +137,11 @@ export function replaceParams(params: Record<string, string>) {
   emit();
 }
 
+/** A fixed route for the modules below it (a printed deck renders several modules at once, each with its own). */
+export const RouteOverride = createContext<Route | null>(null);
+
 export function useRoute(): Route {
+  const fixed = useContext(RouteOverride);
   const [, force] = useState(0);
   useEffect(() => {
     const l = () => force((x) => x + 1);
@@ -145,7 +150,7 @@ export function useRoute(): Route {
       listeners.delete(l);
     };
   }, []);
-  return current;
+  return fixed ?? current;
 }
 
 // ── typed param hooks: the default value is never written to the URL ──

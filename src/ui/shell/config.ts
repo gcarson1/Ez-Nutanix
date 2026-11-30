@@ -9,6 +9,8 @@ export interface AppConfig {
   authors?: { name: string; handle?: string }[];
   disclaimer: string;
   factsCheckedOn: string;
+  /** The hosted copy; a printout names the link to its exact view there. */
+  url: string;
 }
 
 export const CONFIG: AppConfig = raw as AppConfig;

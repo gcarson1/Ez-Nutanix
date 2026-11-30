@@ -48,3 +48,26 @@ test('a preset track steps through its modules and keeps the deck in every link'
   await expect(page).toHaveURL(/#\/storage$/);
   expect(errors).toEqual([]);
 });
+
+test('Print deck prints every module of the deck in order, each with its hosted link, then puts the page back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => void (window as unknown as { printed: number }).printed++;
+  });
+  await page.goto(`${FILE}#/nci/capacity?deck=nci%2Fhci%2Cnci%2Fcapacity%2Cstorage&tab=ec`);
+  await expect(page.locator('.mod-head h1')).toBeFocused();
+  await page.getByRole('button', { name: 'Print deck' }).click();
+  const pages = page.locator('.deck-print > .mod');
+  await expect(pages.locator('.mod-head h1')).toHaveText(['Legacy vs Nutanix HCI', 'Protection & Capacity', 'Unified Storage: Files, Volumes, Objects']);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  // The page on screen keeps its choice (its tab); the link leaves out the deck.
+  await expect(pages.nth(1).locator('.print-link')).toHaveText('https://gcarson1.github.io/Ez-Nutanix/#/nci/capacity?tab=ec');
+  await expect(pages.nth(2).locator('.print-link')).toHaveText('https://gcarson1.github.io/Ez-Nutanix/#/storage');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.deck-print')).toHaveCount(0);
+  await expect(page.locator('.mod-head h1')).toHaveText('Protection & Capacity');
+  await expect(page).toHaveURL(/tab=ec/);
+  expect(errors).toEqual([]);
+});
