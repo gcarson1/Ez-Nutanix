@@ -35,5 +35,10 @@ test('works inside an about:srcdoc preview frame', async ({ page }) => {
   await app.getByRole('button', { name: 'Back to Nutanix Cloud Infrastructure' }).click();
   await expect(app.locator('.mod-head h1')).toHaveText('Nutanix Cloud Infrastructure');
 
+  // F can't take the screen from inside a frame: it says why and leaves the page as it is.
+  await app.locator('.mod-head h1').press('f');
+  await expect(app.locator('.toast')).toContainText('opens on its own');
+  await expect(app.locator('body')).not.toHaveClass(/\bstage\b/);
+
   expect(errors).toEqual([]);
 });

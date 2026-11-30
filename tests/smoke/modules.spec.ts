@@ -68,7 +68,7 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   const bubbles = page.getByRole('group', { name: 'Menu' }).getByRole('button');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
-  await expect(bubbles).toHaveCount(5);
+  await expect(bubbles).toHaveCount(6);
   // Esc closes it, keeps focus on the menu button and stays on the page.
   await page.keyboard.press('Escape');
   await expect(bubbles).toHaveCount(0);
@@ -104,7 +104,7 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   // On the home page there is nothing to go back to.
   await page.goto(FILE);
   await menu.click();
-  await expect(bubbles).toHaveCount(4);
+  await expect(bubbles).toHaveCount(5);
   expect(errors).toEqual([]);
 });
 
@@ -744,4 +744,30 @@ test('a printed page is a leave-behind: the picture, every step, the key numbers
   // Nothing is clipped at paper width.
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.show-main .diagram-scroll')!).maskImage)).toBe('none');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('F turns on the stage: the bar folds into a pill, the footer goes, and no module scrolls at projector sizes', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/nci/cluster`);
+  await expect(page.locator('.mod-head h1')).toBeFocused();
+  await page.keyboard.press('f');
+  await expect(page.locator('body')).toHaveClass(/\bstage\b/);
+  await expect(page.locator('.foot-bar')).toBeHidden();
+  await expect(page.locator('.crumbs')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+  for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(size);
+    for (const m of MODULES) {
+      await page.goto(`${FILE}#/${m.content.path}`);
+      await expect(page.locator('.mod-head h1')).toHaveText(m.content.title);
+      if (!(await page.locator('.show-main.fits').count())) continue;
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight), { message: `${m.content.path} at ${size.width}x${size.height} scrolls` }).toBeLessThanOrEqual(0);
+    }
+  }
+  // Esc leaves the stage and stays on the page; a second Esc goes up a level as usual.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveClass(/\bstage\b/);
+  await expect(page.locator('.foot-bar')).toBeVisible();
+  expect(errors).toEqual([]);
 });

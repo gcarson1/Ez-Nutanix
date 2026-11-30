@@ -291,6 +291,7 @@ const SHORTCUTS: [string, string][] = [
   ['< >', 'Slower / faster animation'],
   ['J', 'Jump to a module'],
   ['T', 'Light / dark theme'],
+  ['F', 'Full screen'],
   ['Esc', 'Close panel, or go up a level'],
 ];
 
@@ -386,6 +387,17 @@ function crumbsFor(def: ModuleDef | undefined): { label: string; path: string }[
 const authors = CONFIG.authors ?? [];
 
 type Panel = 'presenter' | 'glossary' | null;
+
+/** Inside another page's frame the browser may refuse full screen, so F explains instead of failing quietly. */
+const EMBEDDED = (() => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+})();
+// When the browser leaves full screen on Esc, that Esc must not also go up a level.
+let fullscreenLeftAt = -Infinity;
 type Dialog = 'keys' | 'about' | 'jump' | null;
 
 export function App() {
@@ -393,6 +405,25 @@ export function App() {
   const def = route.path ? findModule(route.path) : undefined;
   const [panel, setPanel] = useState<Panel>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // Stage (F): the browser's full screen when it allows it, and in any case the top bar folds into a pill and the footer goes.
+  const [stage, setStage] = useState(false);
+  const toggleStage = () => {
+    if (EMBEDDED) return toast('Full screen works when the explorer opens on its own, not inside another page.');
+    // Asked for inside the key or click handler: browsers grant full screen only to a user's action.
+    if (!stage) document.documentElement.requestFullscreen?.().catch(() => undefined);
+    setStage(!stage);
+  };
+  useEffect(() => {
+    document.body.classList.toggle('stage', stage);
+    if (!stage && document.fullscreenElement) document.exitFullscreen?.().catch(() => undefined);
+    const onChange = () => {
+      if (document.fullscreenElement) return;
+      fullscreenLeftAt = performance.now();
+      setStage(false);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, [stage]);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return localStorage.getItem('nax-theme') === 'dark' ? 'dark' : 'light';
@@ -436,8 +467,8 @@ export function App() {
     if (def && def.content.path !== route.path) replacePath(def.content.path);
   }, [def, route.path]);
 
-  const state = useRef({ panel, dialog, def });
-  state.current = { panel, dialog, def };
+  const state = useRef({ panel, dialog, def, stage, toggleStage });
+  state.current = { panel, dialog, def, stage, toggleStage };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -452,8 +483,10 @@ export function App() {
       const typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range' && (t as HTMLInputElement).type !== 'checkbox'));
       const s = state.current;
       if (e.key === 'Escape') {
+        if (performance.now() - fullscreenLeftAt < 500) return;
         if (s.dialog) setDialog(null);
         else if (s.panel) setPanel(null);
+        else if (s.stage) setStage(false);
         else if (s.def) goUp(s.def.parent);
         else if (getRoute().path) go('');
         else return;
@@ -467,6 +500,7 @@ export function App() {
       else if (k === '?') setDialog((d) => (d === 'keys' ? null : 'keys'));
       else if (k === 't' || k === 'T') setTheme((x) => (x === 'dark' ? 'light' : 'dark'));
       else if (k === 'j' || k === 'J') setDialog((d) => (d === 'jump' ? null : 'jump'));
+      else if (k === 'f' || k === 'F') s.toggleStage();
       else if (s.dialog) return;
       else if (k === '/') openSearch();
       // Space pauses unless it would press a button, but a choice, tab, Edge table cell or step that is already selected
@@ -515,11 +549,17 @@ export function App() {
           )}
           <span class="spacer" />
           <Search />
+          {stage && (
+            <button type="button" class="menu-btn" onClick={() => setStage(false)} aria-label="Exit full screen" title="Exit full screen (Esc)">
+              <Icon name="exit-fullscreen" />
+            </button>
+          )}
           <BarMenu
             items={[
               ...(def ? [{ label: `Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`, icon: 'back', keys: 'Esc', run: () => goUp(def.parent) }] : []),
               { label: NOTES.label, icon: NOTES.icon, keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
               { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
+              { label: 'Full screen', icon: 'fullscreen', keys: 'F', pressed: stage, run: toggleStage },
               { label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') },
               { label: 'Dark theme', icon: 'moon', keys: 'T', pressed: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
             ]}

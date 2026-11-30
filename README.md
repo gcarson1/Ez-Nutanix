@@ -41,7 +41,7 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 
 | Key | Action |
 |---|---|
-| P | Presenter notes for the current view: talk track, key numbers, likely questions with honest answers, what to click next |
+| P | Presenter notes for the current view: talk track, key numbers, likely questions with honest answers, what to click next (the customer copy shows only the key numbers, questions and links) |
 | G | Glossary |
 | / or Ctrl/⌘ K | Search |
 | J | Jump to any module |
@@ -50,13 +50,15 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 | Left / Right | Scrub the animation a step at a time (a fortieth of the loop); with Shift, jump to the previous or next caption |
 | < / > | Slower or faster playback |
 | T | Light or dark theme (light by default, remembered in this browser) |
-| Esc | Close a panel or dialog, or go back one level |
+| F | Full screen stage: the top bar folds into two round buttons (exit and menu), the footer goes and the picture takes the height; it fits 1280x720 without scrolling |
+| Esc | Close a panel or dialog, leave the stage, or go back one level |
 
 Tips:
 
 - Start with **Take the tour** on the home page. It walks the panes bottom-up: infrastructure, then services, then Nutanix Central.
 - Search matches keywords ("balance tcp", "metro", "erasure coding"), forgives typos, and knows older names (Calm, Beam) and acronyms (DR, NKP, VPC). It opens the module, or the exact tab or choice inside it, with that option outlined.
 - Animations start on their own and loop. A step whose caption needs more time plays slower, at least 0.3 seconds per word. Drag the scrub bar to pause on a moment; press Play (or Space) to carry on.
+- The top right menu button drops every other action (back, notes, glossary, full screen, shortcuts, theme) as round bubbles.
 - The **1x** button next to Play sets the playback speed for every animation, from 0.25x to 2x.
 - Click a step in the list to jump to it.
 - The **Cluster & DSF Lab** is one fixed 4-node cluster with six scenarios: data placement, live migration, planned shutdown, VM failover, drive failure and CVM fails.

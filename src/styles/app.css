@@ -192,7 +192,7 @@ body { min-height: 100vh; }
   .fits > .show-stage > * { flex-shrink: 0; }
   /* The floor never asks for more height than the column's width lets the picture use. */
   .show-main.fits > .show-stage { container-type: inline-size; }
-  .fits > .show-stage > .diagram-scroll.fit { flex: 1 1 0; min-height: calc(min(var(--vbh, 300) * 0.85px, (100cqw - 2 * var(--sp-2) - 2px) * var(--vbh, 300) / var(--vbw, 960)) + 2 * var(--sp-2) + 2px); position: relative; overflow: hidden; }
+  .fits > .show-stage > .diagram-scroll.fit { flex: 1 1 0; min-height: calc(min(var(--vbh, 300) * var(--floor, 0.85) * 1px, (100cqw - 2 * var(--sp-2) - 2px) * var(--vbh, 300) / var(--vbw, 960)) + 2 * var(--sp-2) + 2px); position: relative; overflow: hidden; }
   .fits > .show-stage > .diagram-scroll.fit > svg.diagram { position: absolute; inset: var(--sp-2); width: calc(100% - 2 * var(--sp-2)); height: calc(100% - 2 * var(--sp-2)); max-width: none; margin: 0; }
   /* The caption box has one height whatever it says, so the picture keeps one size while the
      captions change. It does not clip, so the info tips in a caption open outside it. */
@@ -462,6 +462,12 @@ body { min-height: 100vh; }
 .crumbs { flex: 0 1 auto; overflow: hidden; }
 /* At projector widths the brandmark's name is hidden, so the Platform crumb is the way home (without its leading slash). */
 @media (max-width: 1280px) { .brandmark, .crumbs > .sep.plat { display: none; } }
+/* Stage (F): the footer goes and the top bar folds into a pill at the top right (exit and menu), so the picture gets the height. */
+body.stage .foot-bar, body.stage .bar .brandmark, body.stage .bar .crumbs, body.stage .bar .search, body.stage .bar .spacer, body.stage .print-btn { display: none; }
+body.stage .bar { position: fixed; top: var(--sp-3); right: var(--sp-3); height: auto; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.stage .bar-in { padding: 0; gap: var(--sp-2); }
+/* On a projector the picture may draw a little smaller (78%, not 85%) so it fits 1280x720 with no scrolling. */
+@media (min-width: 1101px) { body.stage .mod { --floor: 0.78; padding-bottom: var(--sp-3); } }
 /* The top bar's menu: one round button; its actions drop down as separate bubbles. */
 .bar-menu { position: relative; flex: none; }
 .menu-btn, .bubble {
