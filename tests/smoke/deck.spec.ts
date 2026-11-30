@@ -71,3 +71,18 @@ test('Print deck prints every module of the deck in order, each with its hosted 
   await expect(page).toHaveURL(/tab=ec/);
   expect(errors).toEqual([]);
 });
+
+test('Esc after Add to deck or End deck goes up a level and keeps that change', async ({ page }) => {
+  await page.goto(`${FILE}#/nci`);
+  await page.locator('[data-path="nci/hci"]').first().click();
+  await expect(page.locator('.mod-head h1')).toHaveText('Legacy vs Nutanix HCI');
+  await page.getByRole('button', { name: 'Add to deck' }).click();
+  await expect(page).toHaveURL(/#\/nci\/hci\?deck=nci%2Fhci$/);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/nci\?deck=nci%2Fhci$/);
+  await page.locator('[data-path="nci/dr"]').first().click();
+  await expect(page.locator('.mod-head h1')).toHaveText('Disaster Recovery');
+  await page.getByRole('button', { name: 'End deck' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/nci$/);
+});

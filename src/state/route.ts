@@ -95,7 +95,8 @@ export function navigate(path: string, params: Record<string, string> = {}) {
 /** Step back through history if the previous entry is `path`; false when there is none to step back to. */
 export function backTo(path: string): boolean {
   const prev = trail[trail.length - 2];
-  if (prev === undefined || parseHash(prev).path !== path) return false;
+  // Not when the deck changed since (Add to deck, End deck): stepping back would undo that.
+  if (prev === undefined || parseHash(prev).path !== path || parseHash(prev).params.deck !== current.params.deck) return false;
   history.back();
   return true;
 }

@@ -466,8 +466,8 @@ body { min-height: 100vh; }
 body.stage .foot-bar, body.stage .bar .brandmark, body.stage .bar .crumbs, body.stage .bar .search, body.stage .bar .spacer, body.stage .print-btn { display: none; }
 body.stage .bar { position: fixed; top: var(--sp-3); right: var(--sp-3); height: auto; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 body.stage .bar-in { padding: 0; gap: var(--sp-2); }
-/* On a projector the picture may draw a little smaller (78%, not 85%) so it fits 1280x720 with no scrolling. */
-@media (min-width: 1101px) { body.stage .mod { --floor: 0.78; padding-bottom: var(--sp-3); } }
+/* On a projector the picture may draw a little smaller (76%, not 85%) so it fits 1280x720 with no scrolling. */
+@media (min-width: 1101px) { body.stage .mod { --floor: 0.76; padding-bottom: var(--sp-3); } }
 /* The top bar's menu: one round button; its actions drop down as separate bubbles. */
 .bar-menu { position: relative; flex: none; }
 .menu-btn, .bubble {
