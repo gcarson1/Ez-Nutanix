@@ -14,14 +14,14 @@ Node 22 (what CI uses).
 npm install
 npm run dev        # local dev server with hot reload
 npm test           # engine and content unit tests (Vitest)
-npm run build      # typecheck, build dist/index.html, check size and external references
+npm run build      # typecheck, build dist/index.html (SE) and dist-customer/index.html (customer), check both
 npm run smoke      # Playwright smoke tests against the built file (run build first)
 npm run typecheck  # tsc --noEmit on its own
 ```
 
 `npm run smoke` needs a browser: `npx playwright install chromium`, or set `PW_CHROMIUM` to an existing Chromium binary.
 
-Send `dist/index.html` to customers as is. It opens from disk in any current browser. The built file is committed (although `dist/` is in `.gitignore`) so it can be sent without a build: run `npm run build` and commit it with each change, and stage it with `git add -u dist`. CI also builds its own copy, warns if the committed one is stale, uploads it as an artifact, and on every push to `main` publishes it to GitHub Pages (see [CI](#ci)). The file carries a Content-Security-Policy that blocks network access, so it cannot send anything anywhere.
+Download the newest tested files from the rolling release: [Nutanix-Architecture-Explorer.html](https://github.com/gcarson1/Ez-Nutanix/releases/download/latest/Nutanix-Architecture-Explorer.html) is the customer copy to send as is, and [Nutanix-Architecture-Explorer-SE.html](https://github.com/gcarson1/Ez-Nutanix/releases/download/latest/Nutanix-Architecture-Explorer-SE.html) is the presenter's copy. Each opens from disk in any current browser. The customer copy is built with `--mode customer`: P opens plain Notes (key numbers, questions, links), and each module's talk track and what to click next are left out of the file, not hidden; `scripts/check-build.mjs customer` fails the build if any of that text is in it. Built files are not committed; CI rebuilds both on every push to `main`, refreshes the `latest` release, and publishes the customer copy to GitHub Pages (see [CI](#ci)). The file carries a Content-Security-Policy that blocks network access, so it cannot send anything anywhere.
 
 ## What is in it
 
@@ -121,7 +121,7 @@ New claims need a source in `docs/facts.md`; choices made where the brief left r
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests, with read-only permissions, time limits, and a newer push replacing a run still going. The `build` job runs `npm ci`, `npm test`, `npm run build`, a warning if the committed `dist/index.html` is stale, installs Chromium, runs `npm run smoke`, then uploads `dist/index.html` as an artifact. A separate `audit` job runs `npm audit --audit-level=high`; it can fail without blocking the deploy, since the shipped file holds only preact and lucide-preact. On a push to `main` the tested build is also deployed to GitHub Pages. Pull requests never deploy. Dependabot proposes npm and GitHub Actions updates weekly.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests, with read-only permissions, time limits, and a newer push replacing a run still going. The `build` job runs `npm ci`, `npm test`, `npm run build` (both files), installs Chromium, runs `npm run smoke`, then uploads both files as an artifact. The `audit` job runs `npm audit --omit=dev --audit-level=high` on what ships (preact and lucide-preact), which blocks the deploy and the release, plus a full audit with dev tools that only reports. On a push to `main`, once both jobs pass, the customer build is deployed to GitHub Pages and the `release` job replaces both files on the `latest` release. Pull requests never deploy. Dependabot proposes npm and GitHub Actions updates weekly.
 
 ## Known limitations
 

@@ -11,7 +11,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Dev-tool advisories fail this job but do not block the deploy: the shipped file holds only preact and lucide-preact.
+  # A high advisory in what ships (preact, lucide-preact) blocks the deploy and the release.
+  # The full audit, dev tools included, is a report: it can fail without blocking.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -22,7 +23,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm audit --omit=optional --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Full audit, dev tools included (report only)
+        continue-on-error: true
+        run: npm audit --omit=optional --audit-level=high
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -34,23 +38,27 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Builds both files: dist/ (with the SE coaching) and dist-customer/ (without it).
       - run: npm run build
-      - name: Warn if the committed dist/index.html is stale
-        run: git diff --quiet -- dist/index.html || echo "::warning file=dist/index.html::The committed dist/index.html differs from a fresh build. Run npm run build and commit it."
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke
+      - run: |
+          mkdir out
+          cp dist-customer/index.html out/Nutanix-Architecture-Explorer.html
+          cp dist/index.html out/Nutanix-Architecture-Explorer-SE.html
       - uses: actions/upload-artifact@v4
         with:
           name: nutanix-architecture-explorer
-          path: dist/index.html
+          path: out
+      # The public page is the customer build.
       - if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: dist-customer
   # Publishes the tested build to GitHub Pages; pull requests never reach it.
   deploy:
     if: github.event_name == 'push'
-    needs: build
+    needs: [audit, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -65,3 +73,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # A rolling release: the tested files of the newest push to main, at a link that never changes:
+  # https://github.com/gcarson1/Ez-Nutanix/releases/download/latest/Nutanix-Architecture-Explorer.html
+  release:
+    if: github.event_name == 'push'
+    needs: [audit, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nutanix-architecture-explorer
+      - run: |
+          notes="Built from ${GITHUB_SHA::7} on $(date -u +%F). Nutanix-Architecture-Explorer.html is the customer copy; the -SE file adds the presenter's talk track and what to click next."
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes "$notes" --target "$GITHUB_SHA"
+          gh release upload latest Nutanix-Architecture-Explorer.html Nutanix-Architecture-Explorer-SE.html --clobber
+          gh release edit latest --notes "$notes"
