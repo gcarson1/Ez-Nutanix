@@ -813,6 +813,11 @@ test('a printed page is a leave-behind: the picture, every step, the key numbers
 test('F turns on the stage: the bar folds into a pill, the footer goes, and no module scrolls at projector sizes', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
+  // The browser refuses full screen here, as some do, so the stage is layout only: in CI's Linux Chromium a real
+  // full screen window can't be resized to the projector sizes below.
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused'));
+  });
   await page.goto(`${FILE}#/nci/cluster`);
   await expect(page.locator('.mod-head h1')).toBeFocused();
   await page.keyboard.press('f');
