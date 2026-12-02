@@ -7,15 +7,6 @@ import { prefersReducedMotion } from '../components/clock';
 type VT = { ready: Promise<void>; updateCallbackDone: Promise<void>; finished: Promise<void> };
 type VTDoc = Document & { startViewTransition?: (cb: () => Promise<void> | void) => VT };
 
-/** Inside another page's frame the browser may refuse full screen and pop-ups, so those explain instead of failing quietly. */
-export const EMBEDDED = (() => {
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-})();
-
 // The tile or pane that opened each module, so going back up can return focus to it, not just to the
 // first tile with that path (the Prism Federation tile and the Nutanix Central link open the same module).
 const entered: Record<string, string> = {};
