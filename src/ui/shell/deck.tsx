@@ -6,7 +6,7 @@ import { getRoute, setParams, useRoute } from '../../state/route';
 import { Icon } from '../components/Icon';
 import { go } from './nav';
 
-/** Preset tracks on the home page: drafts for the owner to edit. */
+/** Preset tracks in the notes panel: drafts for the owner to edit. */
 export const TRACKS: { name: string; paths: string[] }[] = [
   { name: 'VMware exit', paths: ['nci/hci', 'partial', 'nci/move', 'nci/dr', 'nci/lcm'] },
   { name: 'Ransomware resilience', paths: ['nci/snapshots', 'nci/dr', 'nci/security', 'datalens', 'storage'] },
@@ -80,22 +80,19 @@ export function DeckNav() {
   );
 }
 
-/** On the home page: the preset tracks behind one disclosure, so the page keeps its height. */
-export function Tracks() {
+/** In the notes panel (P): the preset tracks; picking one closes the panel and starts its deck. */
+export function Tracks({ onPick }: { onPick: () => void }) {
   return (
-    <details class="tracks">
-      <summary class="btn">
-        <Icon name="list" />
-        Tracks
-      </summary>
-      <div class="tracks-pop">
-        {TRACKS.map((t) => (
-          <button type="button" key={t.name} onClick={() => startDeck(t.paths)}>
-            <b>{t.name}</b>
-            <span>{t.paths.map((p) => findModule(p)?.content.title).join(' → ')}</span>
-          </button>
-        ))}
-      </div>
-    </details>
+    <div class="tracks">
+      {TRACKS.map((t) => (
+        <button type="button" key={t.name} onClick={() => {
+            onPick();
+            startDeck(t.paths);
+          }}>
+          <b>{t.name}</b>
+          <span>{t.paths.map((p) => findModule(p)?.content.title).join(' → ')}</span>
+        </button>
+      ))}
+    </div>
   );
 }

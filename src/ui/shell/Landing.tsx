@@ -13,7 +13,6 @@ import googleCloudLogo from '../../assets/logos/google-cloud-icon.svg';
 import { Logo, type Vendor } from '../components/logos';
 import { findModule } from '../modules/registry';
 import { go } from './nav';
-import { Tracks } from './deck';
 
 interface Card {
   id: string;
@@ -167,7 +166,6 @@ function Slide({ head }: { head: preact.ComponentChildren }) {
         </div>
       </section>
 
-      <div class="flowline" aria-hidden="true" />
 
       <section class="band svc-row" data-tour="services" aria-label="Platform services">
         {SERVICES.filter((c) => c.id !== 'beacon').map((c) => (
@@ -179,7 +177,6 @@ function Slide({ head }: { head: preact.ComponentChildren }) {
         </button>
       </section>
 
-      <div class="flowline" aria-hidden="true" />
 
       <section class="band infra-row" aria-label="Infrastructure">
         <Pane c={{ id: 'nci', title: 'Nutanix Cloud Infrastructure', see: '', path: 'nci' }} sub="(AOS, AHV, Flow, DR)" cls="nci" tour="nci" />
@@ -280,13 +277,10 @@ export function Landing({ design = 'stack' }: { design?: HomeDesign }) {
   const step = tour !== null ? TOUR[tour] : null;
   const head =
     tour === null ? (
-      <>
-        <button type="button" class="btn tour-btn" ref={startBtn} onClick={() => setTour(0)}>
-          <Icon name="compass" />
-          Take the tour
-        </button>
-        <Tracks />
-      </>
+      <button type="button" class="btn tour-btn" ref={startBtn} onClick={() => setTour(0)}>
+        <Icon name="compass" />
+        Take the tour
+      </button>
     ) : null;
   return (
     <div class={`slide-wrap${design === 'slide' ? ' is-slide' : ''}${tour !== null ? ' tour-on' : ''}`} ref={wrap}>

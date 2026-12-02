@@ -14,7 +14,7 @@ import { Landing, type HomeDesign } from './Landing';
 import { CONFIG, VERSION } from './config';
 import { go, goUp } from './nav';
 import { Search, openSearch } from './Search';
-import { DeckNav, stepDeck } from './deck';
+import { DeckNav, Tracks, stepDeck } from './deck';
 
 // ── toast ──
 let pushToast: (msg: string) => void = () => undefined;
@@ -179,6 +179,8 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
           ))}
         </div>
       )}
+      <h3>Tracks</h3>
+      <Tracks onPick={onClose} />
     </Drawer>
   );
 }

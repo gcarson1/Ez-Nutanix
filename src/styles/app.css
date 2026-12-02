@@ -551,15 +551,13 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 .deck-pos { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deck .icon-btn:disabled { opacity: 0.35; cursor: default; }
 body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit and menu buttons */
-/* The home page's preset tracks open over the page, so it keeps its height. */
+/* The tour button sits at the right of the home page's title. */
 .hm-head > .tour-btn { margin-left: auto; }
-.tracks { position: relative; }
-.tracks > summary { list-style: none; cursor: pointer; }
-.tracks > summary::-webkit-details-marker { display: none; }
-.tracks-pop { position: absolute; right: 0; top: calc(100% + var(--sp-2)); z-index: 20; width: 24rem; max-width: calc(100vw - 2 * var(--gutter)); display: grid; padding: var(--sp-1); background: var(--bg); border: 1px solid var(--line-2); box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.3); }
-.tracks-pop button { display: grid; gap: var(--sp-0h); padding: var(--sp-2) var(--sp-3); border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
-.tracks-pop button:hover, .tracks-pop button:focus-visible { background: var(--bg-3); }
-.tracks-pop span { font-size: var(--fs-12); color: var(--muted); line-height: 1.4; }
+/* The preset tracks in the notes panel. */
+.tracks { display: grid; gap: var(--sp-1); }
+.tracks button { display: grid; gap: var(--sp-0h); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.tracks button:hover, .tracks button:focus-visible { background: var(--bg-3); }
+.tracks span { font-size: var(--fs-12); color: var(--muted); line-height: 1.4; }
 /* Print deck: the deck's modules one after another, each on its own sheet. */
 .deck-print-bar { max-width: var(--wide); margin: 0 auto; padding: var(--sp-3) var(--gutter) 0; display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
 .deck-print > .mod + .mod { break-before: page; }
@@ -725,17 +723,6 @@ body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit a
 .bare.pane:focus-visible { outline-color: var(--slide-gray-text); }
 .bare svg { width: 2.75rem; height: 2rem; color: #3f3f46; }
 
-/* idle data-flow shimmer between bands */
-.flowline { position: relative; height: var(--slide-gap); margin: calc(var(--slide-gap) * -1) 0; pointer-events: none; z-index: 0; }
-.flowline::before, .flowline::after {
-  content: ''; position: absolute; top: 0; bottom: 0; width: 2px;
-  background: linear-gradient(to bottom, transparent, rgba(150, 125, 255, 0.85), transparent);
-  background-size: 100% 200%; animation: shimmer 2.6s linear infinite; opacity: 0.6;
-}
-.flowline::before { left: 30%; }
-.flowline::after { left: 70%; animation-delay: 1.3s; }
-@keyframes shimmer { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
-
 /* "Don't want the full stack?": external storage and ESXi on Nutanix */
 .partial {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr); gap: var(--sp-3); align-items: stretch;
@@ -777,6 +764,5 @@ body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit a
   .clouds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flowline { display: none; }
   .pane:hover, .pane:focus-visible { transform: none; }
 }

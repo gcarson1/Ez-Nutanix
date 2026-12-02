@@ -1,4 +1,4 @@
-// Decks: a track on the home page starts one; it rides along on every route, steps with the header's
+// Decks: a track in the notes panel starts one; it rides along on every route, steps with the header's
 // buttons or a clicker's Page Up and Page Down, survives choices and search, and ends on request.
 import { test, expect } from '@playwright/test';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +10,10 @@ test('a preset track steps through its modules and keeps the deck in every link'
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(FILE);
-  await page.getByText('Tracks', { exact: true }).click();
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tracks' }), 'not on the home page any more').toHaveCount(0);
+  await page.keyboard.press('p');
+  await expect(page.getByRole('complementary', { name: /Presenter/ }).getByRole('heading', { name: 'Tracks' })).toBeVisible();
   await page.getByRole('button', { name: /^VMware exit/ }).click();
   const deck = page.getByRole('group', { name: 'VMware exit deck' });
   await expect(page).toHaveURL(/#\/nci\/hci\?deck=nci%2Fhci%2Cpartial%2Cnci%2Fmove%2Cnci%2Fdr%2Cnci%2Flcm$/);
