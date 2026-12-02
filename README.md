@@ -53,6 +53,7 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 | T | Light or dark theme (light by default, remembered in this browser) |
 | Page Up / Page Down | Previous or next module while a deck is on (what presenter clickers send) |
 | F | Full screen stage: the top bar folds into two round buttons (exit and menu), the footer goes and the picture takes the height; it fits 1280x720 without scrolling |
+| H | Home page only: switch between the card stack and the original slide design (also in the top right menu) |
 | Esc | Close a panel or dialog, leave the stage, or go back one level |
 
 Tips:
@@ -60,7 +61,7 @@ Tips:
 - Start with **Take the tour** on the home page. It walks the panes bottom-up: infrastructure, then services, then Nutanix Central.
 - Search matches keywords ("balance tcp", "metro", "erasure coding"), forgives typos, and knows older names (Calm, Beam) and acronyms (DR, NKP, VPC). It opens the module, or the exact tab or choice inside it, with that option outlined.
 - Animations start on their own and loop. A step whose caption needs more time plays slower, at least 0.3 seconds per word. Drag the scrub bar to pause on a moment; press Play (or Space) to carry on.
-- The top right menu button drops every other action (back, notes, glossary, full screen, shortcuts, theme) as round bubbles.
+- The top right menu button drops every other action (back, notes, glossary, full screen, shortcuts, theme, and on the home page the stack / slide design) as round bubbles.
 - The **1x** button next to Play sets the playback speed for every animation, from 0.25x to 2x.
 - Click a step in the list to jump to it.
 - The **Cluster & DSF Lab** is one fixed 4-node cluster with six scenarios: data placement, live migration, planned shutdown, VM failover, drive failure and CVM fails.

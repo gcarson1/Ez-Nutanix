@@ -34,31 +34,94 @@ test('landing page renders every pane and opens a module', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('guided tour walks the panes, and its card never covers the part it describes', async ({ page }) => {
-  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 768, height: 1024 }]) {
-    await page.setViewportSize(size);
-    await page.goto(FILE);
-    await page.getByRole('button', { name: 'Take the tour' }).click();
-    const card = page.getByRole('dialog', { name: 'Guided tour' });
-    await expect(card).toBeVisible();
-    for (let i = 0; i < 6; i++) {
-      if (i) await card.getByRole('button', { name: 'Next' }).click();
-      // Wait for the scroll to settle, then the spotlit part and the card must not overlap and both must be on screen.
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const a = document.querySelector('.spot')!.getBoundingClientRect();
-            const c = document.querySelector('.tour-card')!.getBoundingClientRect();
-            const bar = document.querySelector('.bar')!.getBoundingClientRect().bottom;
-            const apart = a.bottom <= c.top || c.bottom <= a.top;
-            return apart && a.top >= bar && a.bottom <= innerHeight && c.top >= bar && c.bottom <= innerHeight;
-          }),
-          { message: `${size.width}x${size.height} step ${i + 1}` },
-        )
-        .toBe(true);
-    }
-    await expect(card.getByRole('button', { name: 'Open Nutanix Cloud Infrastructure' })).toBeVisible();
+test('the menu switches the home page to the original slide design, and back, and remembers the choice', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(FILE);
+  await expect(page.locator('.hm')).toBeVisible();
+  const pick = async () => {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Original slide home page' }).click();
+  };
+  await pick();
+  await expect(page.locator('.slide')).toBeVisible();
+  await expect(page.locator('.hm')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /One Platform For All Apps, Data & AI Anywhere/ })).toBeVisible();
+  // The slide keeps the external storage and ESXi layers, and each opens its tab of the same module.
+  for (const [name, tab] of [['Nutanix with external storage', 'ext'], ['ESXi on Nutanix', 'esxi']]) {
+    await page.getByRole('button', { name }).click();
+    await expect(page.locator('.mod-head h1')).toHaveText('Don’t want the full stack?');
+    expect(page.url()).toContain(`tab=${tab}`);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.slide')).toBeVisible();
   }
+  // Only the home page has the switch, and the choice survives a reload.
+  await page.reload();
+  await expect(page.locator('.slide')).toBeVisible();
+  await page.getByRole('button', { name: 'Nutanix Cloud Infrastructure' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('button', { name: 'Original slide home page' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto(FILE);
+  // The click waits for the page to settle, so the key handler is in place when H is pressed.
+  await page.locator('.slide-title').click();
+  await page.keyboard.press('h');
+  await expect(page.locator('.hm')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+for (const design of ['stack', 'slide']) {
+  test(`guided tour walks the panes, and its card never covers the part it describes (${design} home page)`, async ({ page }) => {
+    await page.addInitScript((d) => localStorage.setItem('nax-home', d), design);
+    for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 768, height: 1024 }]) {
+      await page.setViewportSize(size);
+      await page.goto(FILE);
+      await page.getByRole('button', { name: 'Take the tour' }).click();
+      const card = page.getByRole('dialog', { name: 'Guided tour' });
+      await expect(card).toBeVisible();
+      for (let i = 0; i < 6; i++) {
+        if (i) await card.getByRole('button', { name: 'Next' }).click();
+        // Wait for the scroll to settle, then the spotlit part and the card must not overlap and both must be on screen.
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const a = document.querySelector('.spot')!.getBoundingClientRect();
+              const c = document.querySelector('.tour-card')!.getBoundingClientRect();
+              const bar = document.querySelector('.bar')!.getBoundingClientRect().bottom;
+              const apart = a.bottom <= c.top || c.bottom <= a.top;
+              return apart && a.top >= bar && a.bottom <= innerHeight && c.top >= bar && c.bottom <= innerHeight;
+            }),
+            { message: `${size.width}x${size.height} step ${i + 1}` },
+          )
+          .toBe(true);
+      }
+      await expect(card.getByRole('button', { name: 'Open Nutanix Cloud Infrastructure' })).toBeVisible();
+    }
+  });
+}
+
+test('H switches the home design only on the home page, outside dialogs, and mid-tour keeps the spotlight', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/nci`);
+  await page.locator('.mod-head h1').click();
+  await page.keyboard.press('h');
+  expect(await page.evaluate(() => localStorage.getItem('nax-home'))).toBeNull();
+  await page.goto(FILE);
+  await page.locator('.hm-title').click();
+  // With a dialog open, H leaves the page behind it alone.
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('h');
+  await expect(page.locator('.hm')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Mid-tour, the new design takes over the spotlight and the card stays.
+  await page.getByRole('button', { name: 'Take the tour' }).click();
+  const card = page.getByRole('dialog', { name: 'Guided tour' });
+  await expect(card).toBeVisible();
+  await expect(page.locator('.hm .spot')).toHaveCount(1);
+  await page.keyboard.press('h');
+  await expect(page.locator('.slide .spot')).toHaveCount(1);
+  await expect(card).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('the menu button drops the top bar actions as bubbles', async ({ page }) => {
@@ -101,10 +164,11 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
-  // On the home page there is nothing to go back to.
+  // On the home page there is nothing to go back to, and the home page's own switch takes that place.
   await page.goto(FILE);
   await menu.click();
-  await expect(bubbles).toHaveCount(5);
+  await expect(bubbles).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Original slide home page' })).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 

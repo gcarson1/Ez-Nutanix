@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Home page, two designs:** the top bar menu has an "Original slide home page" switch (key H, on the home page only) that turns the front page back to the "One Platform For All Apps, Data & AI Anywhere" slide: Nutanix Central, the services row with Project Beacon, infrastructure with the cloud marks and OEM of your choice, and the "Don’t want the full stack?" band for external storage and ESXi on Nutanix. Switch again to return to the stack. The choice is remembered in the browser, the guided tour and Tracks work in both, and every pane opens the same module.
 - **Customer copy:** CI now builds two files. The customer copy (on Pages and the `latest` release) leaves out each module's talk track and what to click next, and P opens plain Notes (key numbers, questions, links); the SE copy keeps the presenter notes. Built files are no longer committed; the release link never changes.
 - **Full screen stage (F):** the browser's full screen with the top bar folded into two round buttons (exit, menu) and no footer; the picture may draw at 76%, so every picture page fits 1280x720 and 1366x768 without scrolling. Esc leaves the stage first.
 - **Decks and tracks:** a deck is a list of modules in the link (`?deck=`) that rides along on every page. The header shows Add to deck, or Previous · n of N · Next, Print deck and End; Page Up and Page Down (clickers) step through it. The home page's Tracks button starts four preset decks: VMware exit, Ransomware resilience, Kubernetes and AI, Day-2 operations.

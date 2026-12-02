@@ -19,6 +19,23 @@ for (const s of SCENES) {
   states.set(q ? `${s.path}?${q}` : s.path, q ? `${s.path}?${q}` : s.path);
 }
 
+// The home page's second design (the original slide, picked from the menu) in both themes.
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe ${theme}: the original slide home page`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    await page.addInitScript((t) => {
+      localStorage.setItem('nax-theme', t);
+      localStorage.setItem('nax-home', 'slide');
+    }, theme);
+    await page.goto(FILE);
+    await expect(page.locator('.slide-wrap.is-slide .slide')).toBeVisible();
+    const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(r.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`)).toEqual([]);
+    await ctx.close();
+  });
+}
+
 // One page per theme, moving between states by hash (no reload), so the whole sweep stays a couple of minutes.
 for (const theme of ['light', 'dark'] as const) {
   test(`axe ${theme}: ${states.size} pages and tabs`, async ({ browser }) => {

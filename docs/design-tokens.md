@@ -16,7 +16,7 @@ The landing page reproduces the "One Platform For All Apps, Data & AI Anywhere" 
 | `--slide-svc` | `#5235cf` | (same) | Services band cards |
 | `--slide-svc-hover` | `#6447e6` | (same) | Their hover state |
 | `--slide-nci` | `#7855fa` | (same) | Nutanix Cloud Infrastructure block |
-| `--slide-nci-hover` | `#8b6cff` | (same) | Its hover state |
+| `--slide-nci-hover` | `#6a45f0` | (same) | Its hover state (darker than the block, so its small white text keeps 4.5:1) |
 | `--slide-gray` | `#e2e2e7` | `#e4e3ea` | Cloud and bare-metal panels |
 | `--slide-gray-text` | `#16161b` | (same) | Text on the gray panels |
 | `--slide-text` | `#ffffff` | (same) | Text on purple |

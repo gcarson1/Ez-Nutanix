@@ -2,6 +2,8 @@
 // it, the data and AI services, the infrastructure, and where it runs, with "Start smaller" as a
 // separate strip. Every card opens its module and says what you will see there; the clicked card
 // grows into the module header (View Transitions where the browser supports them).
+// The menu can switch it to the original slide design (the "One Platform For All Apps, Data & AI
+// Anywhere" slide, with the external storage and ESXi band): same modules, same tour, other layout.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { prefersReducedMotion } from '../components/clock';
 import { Icon } from '../components/Icon';
@@ -51,6 +53,16 @@ const PARTIAL: Card[] = [
   { id: 'ext', title: 'Nutanix with external storage', see: 'AHV and Prism on the storage array you own', path: 'partial', params: { tab: 'ext' } },
   { id: 'esxi', title: 'ESXi on Nutanix', see: 'Keep vSphere and vCenter, run them on Nutanix', path: 'partial', params: { tab: 'esxi' } },
 ];
+
+export type HomeDesign = 'stack' | 'slide';
+
+// The slide's second line under each Nutanix Central pane.
+const SLIDE_SUB: Record<string, string> = {
+  fed: 'API | Alerts | LCM | IAM',
+  ncm: 'AIOps | Self-Service | Cost | SecOps',
+  nkp: 'Fleet Management | Security | GitOps',
+  lens: 'Security | Privacy',
+};
 
 interface TourStep {
   sel: string;
@@ -118,7 +130,90 @@ function Band({ label, tour, children, cls }: { label: string; tour?: string; ch
   );
 }
 
-export function Landing() {
+/** A coloured pane of the slide design: opens its module, like a card of the stack. */
+function Pane({ c, sub, cls, tour, children }: { c: Card; sub?: string; cls?: string; tour?: string; children?: preact.ComponentChildren }) {
+  return (
+    <button type="button" class={`pane${cls ? ` ${cls}` : ''}`} data-tour={tour} data-pane={c.id} data-path={c.path} onClick={(e) => go(c.path, c.params, e.currentTarget as HTMLElement)}>
+      {children ?? (
+        <>
+          <span class="pt">{c.title}</span>
+          {sub && <span class="ps">{sub}</span>}
+        </>
+      )}
+      <span class="pmore" aria-hidden="true">
+        Open →
+      </span>
+    </button>
+  );
+}
+
+/** The original slide: Nutanix Central, the services row, infrastructure, then "Don't want the full stack?". */
+function Slide({ head }: { head: preact.ComponentChildren }) {
+  return (
+    <div class="slide">
+      <div class="slide-head">
+        <h1 class="slide-title">One Platform For All Apps, Data &amp; AI Anywhere</h1>
+        {head}
+      </div>
+
+      <section class="band central" data-tour="central" aria-label="Nutanix Central">
+        <button type="button" class="central-head" data-pane="central" data-path="central" onClick={(e) => go('central', undefined, e.currentTarget as HTMLElement)}>
+          Nutanix Central
+        </button>
+        <div class="central-grid">
+          {MANAGE.map((c) => (
+            <Pane key={c.id} c={c} sub={SLIDE_SUB[c.id]} />
+          ))}
+        </div>
+      </section>
+
+      <div class="flowline" aria-hidden="true" />
+
+      <section class="band svc-row" data-tour="services" aria-label="Platform services">
+        {SERVICES.filter((c) => c.id !== 'beacon').map((c) => (
+          <Pane key={c.id} c={c} />
+        ))}
+        <button type="button" class="beacon" data-pane="beacon" data-path="beacon" onClick={(e) => go('beacon', undefined, e.currentTarget as HTMLElement)}>
+          <Icon name="beacon" />
+          Project Beacon
+        </button>
+      </section>
+
+      <div class="flowline" aria-hidden="true" />
+
+      <section class="band infra-row" aria-label="Infrastructure">
+        <Pane c={{ id: 'nci', title: 'Nutanix Cloud Infrastructure', see: '', path: 'nci' }} sub="(AOS, AHV, Flow, DR)" cls="nci" tour="nci" />
+        <div class="gray clouds" data-tour="clouds">
+          {CLOUDS.map((k) => (
+            <Pane key={k.id} c={{ id: k.id, title: k.title, see: '', path: 'cloud', params: { c: k.id } }}>
+              <img class={`cloud-logo ${k.id}`} src={k.src} alt={k.title} />
+            </Pane>
+          ))}
+        </div>
+        <Pane c={{ id: 'bare', title: 'OEM of your choice', see: '', path: 'oem' }} cls="bare" tour="bare">
+          <Icon name="server" />
+          <span class="pt">OEM of your choice</span>
+        </Pane>
+      </section>
+
+      <section class="band partial" data-tour="partial" aria-label="Don’t want the full stack?">
+        <button type="button" class="partial-head" data-pane="partial" data-path="partial" onClick={(e) => go('partial', undefined, e.currentTarget as HTMLElement)}>
+          <span class="pt">Don’t want the full stack?</span>
+          <span class="ps">Start with the part you need</span>
+        </button>
+        {PARTIAL.map((c) => (
+          <Pane key={c.id} c={c} sub={c.see} />
+        ))}
+      </section>
+
+      <p class="slide-hint">
+        Click any pane to see how it works. Press <kbd>?</kbd> for shortcuts and <kbd>P</kbd> for {__CUSTOMER__ ? 'notes' : 'presenter notes'}.
+      </p>
+    </div>
+  );
+}
+
+export function Landing({ design = 'stack' }: { design?: HomeDesign }) {
   const [tour, setTour] = useState<number | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -152,7 +247,7 @@ export function Landing() {
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [tour]);
+  }, [tour, design]);
 
   // Focus: into the card when the tour starts and whenever a step change dropped it (Back is disabled on the
   // first step, and a disabled button cannot keep focus), and back to "Take the tour" when it ends, so a
@@ -183,79 +278,87 @@ export function Landing() {
   }, [tour]);
 
   const step = tour !== null ? TOUR[tour] : null;
+  const head =
+    tour === null ? (
+      <>
+        <button type="button" class="btn tour-btn" ref={startBtn} onClick={() => setTour(0)}>
+          <Icon name="compass" />
+          Take the tour
+        </button>
+        <Tracks />
+      </>
+    ) : null;
   return (
-    <div class={`slide-wrap${tour !== null ? ' tour-on' : ''}`} ref={wrap}>
-      <div class="hm">
-        <div class="hm-head">
-          <h1 class="hm-title">One platform for all apps, data and AI, anywhere</h1>
-          {tour === null && (
-            <button type="button" class="btn tour-btn" ref={startBtn} onClick={() => setTour(0)}>
-              <Icon name="compass" />
-              Take the tour
-            </button>
-          )}
-          {tour === null && <Tracks />}
-        </div>
-
-        <div class="hm-stack">
-          <Band label="Manage" tour="central">
-            <div class="hm-grid four">
-              {MANAGE.map((c) => (
-                <CardBtn key={c.id} c={c} />
-              ))}
-            </div>
-            <button type="button" class="hm-more" data-pane="central" data-path="central" onClick={(e) => go('central', undefined, e.currentTarget as HTMLElement)}>
-              Nutanix Central runs these across every cluster →
-            </button>
-          </Band>
-          <Band label="Data and AI services" tour="services">
-            <div class="hm-grid five">
-              {SERVICES.map((c) => (
-                <CardBtn key={c.id} c={c} />
-              ))}
-            </div>
-          </Band>
-          <Band label="Infrastructure">
-            <div class="hm-grid one">
-              <CardBtn c={{ id: 'nci', title: 'Nutanix Cloud Infrastructure', see: 'AOS, AHV, Flow and DR: watch a node fail and the cluster heal itself', path: 'nci' }} tour="nci" />
-            </div>
-          </Band>
-          <Band label="Runs on">
-            <div class="hm-grid two">
-              <button type="button" class="hm-card hm-clouds" data-tour="clouds" data-pane="clouds" data-path="cloud" onClick={(e) => go('cloud', undefined, e.currentTarget as HTMLElement)}>
-                <span class="hm-t">Public cloud · NC2</span>
-                <span class="hm-see">Nutanix Cloud Clusters in your cloud account</span>
-                <span class="hm-logos">
-                  {CLOUDS.map((c) => (
-                    <span key={c.id} class="hm-logo">
-                      <img src={c.src} alt={c.title} />
-                    </span>
-                  ))}
-                </span>
-              </button>
-              <CardBtn c={{ id: 'bare', title: 'OEM of your choice', see: 'Nutanix NX and six OEM hardware platforms', path: 'oem' }} tour="bare">
-                <span class="hm-marks">
-                  {OEMS.map((v) => (
-                    <Logo key={v} vendor={v} size="table" />
-                  ))}
-                </span>
-              </CardBtn>
-            </div>
-          </Band>
-        </div>
-
-        <Band label="Start smaller" tour="partial" cls="hm-partial">
-          <div class="hm-grid two">
-            {PARTIAL.map((c) => (
-              <CardBtn key={c.id} c={c} />
-            ))}
+    <div class={`slide-wrap${design === 'slide' ? ' is-slide' : ''}${tour !== null ? ' tour-on' : ''}`} ref={wrap}>
+      {design === 'slide' ? (
+        <Slide head={head} />
+      ) : (
+        <div class="hm">
+          <div class="hm-head">
+            <h1 class="hm-title">One platform for all apps, data and AI, anywhere</h1>
+            {head}
           </div>
-        </Band>
 
-        <p class="hm-hint">
-          Click any card to see how it works. Press <kbd>?</kbd> for shortcuts and <kbd>P</kbd> for {__CUSTOMER__ ? 'notes' : 'presenter notes'}.
-        </p>
-      </div>
+          <div class="hm-stack">
+            <Band label="Manage" tour="central">
+              <div class="hm-grid four">
+                {MANAGE.map((c) => (
+                  <CardBtn key={c.id} c={c} />
+                ))}
+              </div>
+              <button type="button" class="hm-more" data-pane="central" data-path="central" onClick={(e) => go('central', undefined, e.currentTarget as HTMLElement)}>
+                Nutanix Central runs these across every cluster →
+              </button>
+            </Band>
+            <Band label="Data and AI services" tour="services">
+              <div class="hm-grid five">
+                {SERVICES.map((c) => (
+                  <CardBtn key={c.id} c={c} />
+                ))}
+              </div>
+            </Band>
+            <Band label="Infrastructure">
+              <div class="hm-grid one">
+                <CardBtn c={{ id: 'nci', title: 'Nutanix Cloud Infrastructure', see: 'AOS, AHV, Flow and DR: watch a node fail and the cluster heal itself', path: 'nci' }} tour="nci" />
+              </div>
+            </Band>
+            <Band label="Runs on">
+              <div class="hm-grid two">
+                <button type="button" class="hm-card hm-clouds" data-tour="clouds" data-pane="clouds" data-path="cloud" onClick={(e) => go('cloud', undefined, e.currentTarget as HTMLElement)}>
+                  <span class="hm-t">Public cloud · NC2</span>
+                  <span class="hm-see">Nutanix Cloud Clusters in your cloud account</span>
+                  <span class="hm-logos">
+                    {CLOUDS.map((c) => (
+                      <span key={c.id} class="hm-logo">
+                        <img src={c.src} alt={c.title} />
+                      </span>
+                    ))}
+                  </span>
+                </button>
+                <CardBtn c={{ id: 'bare', title: 'OEM of your choice', see: 'Nutanix NX and six OEM hardware platforms', path: 'oem' }} tour="bare">
+                  <span class="hm-marks">
+                    {OEMS.map((v) => (
+                      <Logo key={v} vendor={v} size="table" />
+                    ))}
+                  </span>
+                </CardBtn>
+              </div>
+            </Band>
+          </div>
+
+          <Band label="Start smaller" tour="partial" cls="hm-partial">
+            <div class="hm-grid two">
+              {PARTIAL.map((c) => (
+                <CardBtn key={c.id} c={c} />
+              ))}
+            </div>
+          </Band>
+
+          <p class="hm-hint">
+            Click any card to see how it works. Press <kbd>?</kbd> for shortcuts and <kbd>P</kbd> for {__CUSTOMER__ ? 'notes' : 'presenter notes'}.
+          </p>
+        </div>
+      )}
 
       {step && tour !== null && (
         <div class="tour-card" ref={card} role="dialog" aria-label="Guided tour" aria-live="polite" tabIndex={-1}>

@@ -10,7 +10,7 @@ import { ModuleInfo } from '../components/show';
 import lucideLicense from '../../assets/licenses/lucide.txt?raw';
 import montserratLicense from '../../assets/licenses/montserrat.txt?raw';
 import { simKey, stepSpeed } from '../components/clock';
-import { Landing } from './Landing';
+import { Landing, type HomeDesign } from './Landing';
 import { CONFIG, VERSION } from './config';
 import { EMBEDDED, go, goUp } from './nav';
 import { popOutNotes, usePresenterLink } from './presenter-window';
@@ -228,6 +228,7 @@ const SHORTCUTS: [string, string][] = [
   ['J', 'Jump to a module'],
   ['T', 'Light / dark theme'],
   ['F', 'Full screen'],
+  ['H', 'Home page only: slide / stack design'],
   ['PgUp PgDn', 'Previous / next module in a deck'],
   ['Esc', 'Close panel, or go up a level'],
 ];
@@ -444,6 +445,25 @@ export function App() {
     };
   }, [theme]);
 
+  // The home page comes in two designs: the stack, and the original slide (menu or H). Remembered like the theme.
+  const [home, setHome] = useState<HomeDesign>(() => {
+    try {
+      return localStorage.getItem('nax-home') === 'slide' ? 'slide' : 'stack';
+    } catch {
+      return 'stack';
+    }
+  });
+  const toggleHome = () =>
+    setHome((h) => {
+      const next = h === 'slide' ? 'stack' : 'slide';
+      try {
+        localStorage.setItem('nax-home', next);
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+
   useEffect(() => {
     document.title = def ? `${def.content.title} · ${CONFIG.title}` : CONFIG.title;
   }, [def]);
@@ -462,8 +482,8 @@ export function App() {
     toast(EMBEDDED ? 'The notes window opens when the explorer runs on its own; here the notes stay in this panel.' : 'The browser blocked the second window, so the notes stay in this panel.');
   };
 
-  const state = useRef({ panel, dialog, def, stage, toggleStage, popOut });
-  state.current = { panel, dialog, def, stage, toggleStage, popOut };
+  const state = useRef({ panel, dialog, def, stage, toggleStage, popOut, toggleHome });
+  state.current = { panel, dialog, def, stage, toggleStage, popOut, toggleHome };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -498,6 +518,7 @@ export function App() {
       else if (k === 'j' || k === 'J') setDialog((d) => (d === 'jump' ? null : 'jump'));
       else if (k === 'f' || k === 'F') s.toggleStage();
       else if (s.dialog) return;
+      else if ((k === 'h' || k === 'H') && !getRoute().path) s.toggleHome();
       else if (k === '/') openSearch();
       // Presenter clickers send Page Up and Page Down; while a deck is on they step through it.
       else if ((k === 'PageDown' || k === 'PageUp') && stepDeck(k === 'PageDown' ? 1 : -1)) e.preventDefault();
@@ -558,6 +579,7 @@ export function App() {
               { label: NOTES.label, icon: NOTES.icon, keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
               { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
               { label: 'Full screen', icon: 'fullscreen', keys: 'F', pressed: stage, run: toggleStage },
+              ...(!route.path ? [{ label: 'Original slide home page', icon: 'layers', keys: 'H', pressed: home === 'slide', run: toggleHome }] : []),
               { label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') },
               { label: 'Dark theme', icon: 'moon', keys: 'T', pressed: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
             ]}
@@ -566,7 +588,7 @@ export function App() {
       </header>
 
       <main class={`page${route.path ? '' : ' home'}`} id="main">
-        {deckPrint ? <DeckPages paths={deckPrint} onDone={() => setDeckPrint(null)} /> : def ? <ModuleView def={def} key={def.content.path} /> : route.path ? <NotFound /> : <Landing />}
+        {deckPrint ? <DeckPages paths={deckPrint} onDone={() => setDeckPrint(null)} /> : def ? <ModuleView def={def} key={def.content.path} /> : route.path ? <NotFound /> : <Landing design={home} />}
       </main>
 
       <footer class="foot-bar">
