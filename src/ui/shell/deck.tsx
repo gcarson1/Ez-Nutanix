@@ -41,11 +41,6 @@ export function stepDeck(dir: 1 | -1): boolean {
   return true;
 }
 
-/** Prints every module of the deck in order (App renders them while the print dialog is open). */
-export function printDeck(paths: string[]) {
-  window.dispatchEvent(new CustomEvent('nax-print-deck', { detail: paths }));
-}
-
 /** In a module's header: Add to deck, and while a deck is on, Previous · n of N · Next and End. */
 export function DeckNav() {
   const { path, params } = useRoute();
@@ -69,9 +64,6 @@ export function DeckNav() {
       </span>
       <button type="button" class="icon-btn" onClick={() => stepDeck(1)} disabled={i === deck.length - 1} aria-label="Next in deck" title="Next in deck (Page Down)">
         <Icon name="next" />
-      </button>
-      <button type="button" class="icon-btn" onClick={() => printDeck(deck)} aria-label="Print deck" title="Print every module of the deck, in order">
-        <Icon name="printer" />
       </button>
       <button type="button" class="icon-btn" onClick={() => setParams({ deck: null })} aria-label="End deck" title="End deck">
         <Icon name="x" />

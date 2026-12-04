@@ -412,7 +412,7 @@ body { min-height: 100vh; }
 }
 @media print {
   /* A leave-behind: the title, the finished picture, every step's caption, the key numbers and the About text. */
-  .bar, .foot-bar, .drawer, .steps, .print-btn, .tour-btn, .deck, .tracks, .deck-print-bar, .sr-only, [role='tab'][aria-selected='false'] { display: none !important; }
+  .bar, .foot-bar, .drawer, .steps, .print-btn, .tour-btn, .deck, .tracks, .sr-only, [role='tab'][aria-selected='false'] { display: none !important; }
   /* The play bar's controls go; its illustrative note stays, and the page's disclaimer is printed at the end. */
   .playbar { display: block !important; padding: 0; border: 0; }
   .playbar > :not(.illus-note) { display: none !important; }
@@ -558,9 +558,6 @@ body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit a
 .tracks button { display: grid; gap: var(--sp-0h); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); background: none; color: var(--text); text-align: left; cursor: pointer; }
 .tracks button:hover, .tracks button:focus-visible { background: var(--bg-3); }
 .tracks span { font-size: var(--fs-12); color: var(--muted); line-height: 1.4; }
-/* Print deck: the deck's modules one after another, each on its own sheet. */
-.deck-print-bar { max-width: var(--wide); margin: 0 auto; padding: var(--sp-3) var(--gutter) 0; display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
-.deck-print > .mod + .mod { break-before: page; }
 
 /* shared diagram parts (N2-008, N2-009) */
 .diagram .pt-vm rect { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
