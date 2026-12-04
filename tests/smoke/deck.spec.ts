@@ -43,6 +43,13 @@ test('a preset track steps through its modules and keeps the deck in every link'
   await expect(page.getByRole('group', { name: 'Deck deck' })).toContainText('– of 2');
   await page.getByRole('button', { name: 'Add to deck' }).click();
   await expect(page.getByRole('group', { name: 'Deck deck' })).toContainText('3 of 3');
+  // The same button stays, now "Added", so focus does not fall to the page.
+  await expect(page.getByRole('button', { name: 'Added to deck' })).toBeFocused();
+  // It has nothing left to press, so Space still pauses the animation.
+  const play = page.locator('.playbar .pbtn').first();
+  const before = await play.getAttribute('aria-label');
+  await page.keyboard.press(' ');
+  await expect(play).not.toHaveAttribute('aria-label', before ?? '');
   await page.getByRole('button', { name: 'End deck' }).click();
   await expect(page).toHaveURL(/#\/storage$/);
   await expect(page.getByRole('button', { name: 'Add to deck' })).toBeVisible();

@@ -180,6 +180,9 @@ test.describe('on a touch screen', () => {
     await page.goto(`${FILE}#/nci/cluster`);
     expect(await page.evaluate(() => matchMedia('(hover: none)').matches), 'a touch screen cannot hover').toBe(true);
     await page.getByRole('button', { name: 'Menu' }).tap();
+    // No keyboard here, so no Keyboard shortcuts bubble: five choices, not six.
+    await expect(page.getByRole('group', { name: 'Menu' }).getByRole('button')).toHaveCount(5);
+    await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
     // The name lies over the Lab's scenario buttons: the tap must land on the bubble, not on them.
     await page.locator('.bubble[aria-label="Glossary"] .bubble-tip').tap();
     await expect(page.getByRole('complementary', { name: 'Glossary' })).toBeVisible();

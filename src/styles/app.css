@@ -139,7 +139,9 @@ body { min-height: 100vh; }
 .playbar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; }
 .playbar .btn { height: var(--h-sm); padding: 0 var(--sp-3); }
 .playbar .btn svg { width: 0.875rem; height: 0.875rem; }
-.playbar .pbtn { width: var(--h-sm); padding: 0; justify-content: center; flex: none; }
+.playbar .pbtn { position: relative; width: var(--h-sm); padding: 0; justify-content: center; flex: none; }
+/* Play/pause is the control used most: with a mouse its hit area reaches 44px while the layout keeps 32px (it stays inside the bar's gap and padding). */
+.playbar .pbtn::before { content: ''; position: absolute; inset: -7px; }   /* from inside the 1px border: 30 + 14 = 44 */
 .playbar .clock { flex: none; min-width: 8rem; text-align: right; font: 600 var(--fs-13) / 1.2 var(--font-head); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .playbar .scrub { flex: 1; min-width: 6rem; }
 /* Phones: the scrub bar takes its own full-width row under the buttons, readout and Illustrative tag. */
@@ -238,7 +240,9 @@ body { min-height: 100vh; }
 .choice-l { font-size: var(--fs-12); line-height: 1.35; font-weight: 600; color: var(--muted); }
 .choice .seg { flex-wrap: wrap; align-self: flex-start; }
 .choice-why { font-size: var(--fs-12); color: var(--warn); max-width: 22rem; }
-.show-stage { min-width: 0; }
+/* A picture enters with a left-to-right wipe, not only the page's fade. */
+.show-stage { min-width: 0; animation: wipe 450ms var(--ease); }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } }
 .show-side .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3) var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 .kpis { display: flex; gap: var(--sp-4) var(--sp-8); flex-wrap: wrap; }
 .kpi { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 7rem; }
@@ -469,7 +473,8 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 .menu-btn svg, .bubble svg { width: 1.125rem; height: 1.125rem; }
 .menu-btn path { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 .bubbles { position: absolute; top: calc(100% + var(--sp-3)); right: -0.125rem; display: grid; justify-items: end; gap: var(--sp-2); }
-.bubble { position: relative; width: 2.75rem; height: 2.75rem; animation: bubble-in var(--t-fast) var(--ease) calc(var(--i) * 40ms) both; }
+.bubble { position: relative; width: 2.75rem; height: 2.75rem; animation: bubble-in var(--t-fast) var(--ease) calc(var(--i) * 30ms) both; }
+.bubbles.quick .bubble { animation-duration: 80ms; animation-delay: 0s; }   /* after a few opens (App.tsx menuOpens) */
 .bubble[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
 /* Each bubble's name shows beside it on hover or keyboard focus. */
 .bubble-tip {
@@ -548,6 +553,13 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 /* Decks (shell/deck.tsx): Add to deck, and the deck's Previous · n of N · Next, in a module's header. */
 .deck { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
 .deck-add { height: 1.75rem; padding-top: 0; padding-bottom: 0; margin-right: var(--sp-2); }
+/* Added: the check draws itself and the button pulses once. The resting state is the drawn check, so reduced motion still shows it. */
+/* Filled green, text in the page colour: 5.1:1 light, 9:1 dark. Hover and press keep it, since there is nothing left to press. */
+.deck-add.done, .deck-add.done:hover, .deck-add.done:active { background: var(--good); border-color: var(--good); color: var(--bg); cursor: default; }
+.deck-add.done { animation: deck-pulse 300ms var(--ease); }
+.deck-add.done svg { stroke-dasharray: 24; animation: deck-check 250ms var(--ease) both; }
+@keyframes deck-pulse { 50% { transform: scale(1.06); } }
+@keyframes deck-check { from { stroke-dashoffset: 24; } }
 .deck-pos { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deck .icon-btn:disabled { opacity: 0.35; cursor: default; }
 body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit and menu buttons */

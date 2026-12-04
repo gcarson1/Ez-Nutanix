@@ -172,7 +172,7 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
       {then.length > 0 && (
         <div class="drawer-links">
           {then.map((m) => (
-            <button type="button" class="btn" key={m.content.path} onClick={() => go(m.content.path)}>
+            <button type="button" class="btn" key={m.content.path} onClick={(e) => go(m.content.path, undefined, e.currentTarget as HTMLElement)}>
               <Icon name={m.icon} />
               Open {m.content.title}
             </button>
@@ -186,6 +186,9 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
 }
 
 type Bubble = { label: string; icon: string; keys: string; pressed?: boolean; run: () => void };
+
+// The menu is opened often: after the first few opens in a session its bubbles appear at once, not one by one.
+let menuOpens = 0;
 
 /** The top bar's actions behind one round menu button: they drop down as separate bubbles. */
 function BarMenu({ items }: { items: Bubble[] }) {
@@ -220,17 +223,27 @@ function BarMenu({ items }: { items: Bubble[] }) {
   }, [open]);
   return (
     <div class="bar-menu" ref={ref}>
-      <button type="button" class="menu-btn" ref={btn} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Menu" title="Menu">
-        {open ? (
-          <Icon name="x" />
-        ) : (
+      <button
+        type="button"
+        class="menu-btn"
+        ref={btn}
+        onClick={() => {
+          if (!open) menuOpens++;
+          setOpen(!open);
+        }}
+        aria-expanded={open}
+        aria-label="Menu"
+        title="Menu"
+      >
+        <span class={`swap${open ? ' on' : ''}`}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 9h14M5 15h9" />
           </svg>
-        )}
+          <Icon name="x" />
+        </span>
       </button>
       {open && (
-        <div class="bubbles" role="group" aria-label="Menu">
+        <div class={`bubbles${menuOpens > 3 ? ' quick' : ''}`} role="group" aria-label="Menu">
           {items.map((b, i) => (
             <button
               key={b.label}
@@ -541,8 +554,8 @@ export function App() {
       // Presenter clickers send Page Up and Page Down; while a deck is on they step through it.
       else if ((k === 'PageDown' || k === 'PageUp') && stepDeck(k === 'PageDown' ? 1 : -1)) e.preventDefault();
       // Space pauses unless it would press a button, but a choice, tab, Edge table cell or step that is already selected
-      // has nothing left to press, so presenters can click one and hold or resume a frame with Space.
-      else if (k === ' ' && (t.tagName !== 'BUTTON' || t.closest('.seg [aria-pressed="true"], .edge-cell[aria-pressed="true"], [role="tab"][aria-selected="true"], [aria-current="step"]')) && simKey('toggle')) e.preventDefault();
+      // (or a done button such as "Added" to deck) has nothing left to press, so presenters can click one and hold or resume a frame with Space.
+      else if (k === ' ' && (t.tagName !== 'BUTTON' || t.closest('.seg [aria-pressed="true"], .edge-cell[aria-pressed="true"], [role="tab"][aria-selected="true"], [aria-current="step"], [aria-disabled="true"]')) && simKey('toggle')) e.preventDefault();
       else if (k === '<' || k === '>') stepSpeed(k === '>' ? 1 : -1);
       // On the scrub bar itself the arrows keep their own finer steps.
       else if ((k === 'ArrowLeft' || k === 'ArrowRight') && !(t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range') && simKey(k === 'ArrowRight' ? 'forward' : 'back', e.shiftKey)) e.preventDefault();
@@ -598,7 +611,8 @@ export function App() {
               { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
               { label: 'Full screen', icon: 'fullscreen', keys: 'F', pressed: stage, run: toggleStage },
               ...(!route.path ? [{ label: 'Original slide home page', icon: 'layers', keys: 'H', pressed: home === 'slide', run: toggleHome }] : []),
-              { label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') },
+              // Touch screens have no keyboard, so the shortcuts list stays out of their menu: one choice fewer.
+              ...(matchMedia('(hover: none)').matches ? [] : [{ label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') }]),
               { label: 'Dark theme', icon: 'moon', keys: 'T', pressed: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
             ]}
           />

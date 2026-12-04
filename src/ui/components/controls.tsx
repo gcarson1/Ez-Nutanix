@@ -254,7 +254,10 @@ export function PlayBar({ clock, label, scrub = true, fmt, extra }: { clock: Clo
   return (
     <div class="playbar" aria-label={label ?? 'Animation controls'}>
       <button type="button" class="btn pbtn" onClick={clock.toggle} aria-label={clock.playing ? 'Pause' : 'Play'} title="Play / pause (Space)">
-        <Icon name={clock.playing ? 'pause' : 'play'} />
+        <span class={`swap${clock.playing ? ' on' : ''}`}>
+          <Icon name="play" />
+          <Icon name="pause" />
+        </span>
       </button>
       <SpeedMenu />
       {scrub && clock.duration !== undefined && (

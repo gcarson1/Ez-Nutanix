@@ -319,6 +319,11 @@ kbd, .kbd {
   box-shadow: var(--shadow); animation: rise var(--t-med) var(--ease);
 }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 0.5rem); } }
+/* Two icons in one place (play/pause, menu/close): the old one blurs out as the new one blurs in, so the swap reads as a morph.
+   Halfway through, both are at half opacity and about 5px blur, so the blur peaks mid-swap; the hidden icon's 10px is never seen. */
+.swap { display: inline-grid; }
+.swap > * { grid-area: 1 / 1; transition: opacity 200ms ease-in-out, filter 200ms ease-in-out, scale 200ms ease-in-out; }
+.swap:not(.on) > :last-child, .swap.on > :first-child { opacity: 0; filter: blur(10px); scale: 0.6; }
 
 
 /* ── responsive (generic) ───────────────────────────────────────────── */
@@ -358,6 +363,12 @@ kbd, .kbd {
 }
 @media (max-width: 600px) {
   .diagram-scroll > .diagram { min-width: 35rem; }   /* wide diagrams pan sideways instead of shrinking */
+}
+/* Touch screens: every control is at least 44px to hit (term tips inside sentences excepted); mouse sizes stay as they are. */
+@media (pointer: coarse) {
+  .btn, .tbtn, .icon-btn, .seg button, [role='tab'], .menu-btn, .steps button, .crumbs button, .range { min-height: 2.75rem; }
+  .icon-btn, .menu-btn { min-width: 2.75rem; }
+  .playbar .pbtn { min-width: 3rem; min-height: 3rem; }   /* play/pause, the control used most, gets more */
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

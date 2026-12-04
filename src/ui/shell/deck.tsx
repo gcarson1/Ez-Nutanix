@@ -1,6 +1,7 @@
 // Decks: an ordered list of modules in the URL (#/nci/move?deck=nci/hci,partial,nci/move), so a
 // presenter steps through a talk with Previous and Next (or a clicker's PageUp and PageDown), and the
 // link doubles as the follow-up. The deck rides along on every route until it is ended.
+import { useState } from 'preact/hooks';
 import { findModule } from '../modules/registry';
 import { getRoute, setParams, useRoute } from '../../state/route';
 import { Icon } from '../components/Icon';
@@ -46,15 +47,31 @@ export function DeckNav() {
   const { path, params } = useRoute();
   const deck = parseDeck(params.deck);
   const i = deck.indexOf(path);
-  const add = i === -1 && deck.length < MAX && (
-    <button type="button" class="btn deck-add" onClick={() => setParams({ deck: [...deck, path].join(',') })}>
-      <Icon name="plus" />
-      Add to deck
+  // Once pressed, the same button stays as "✓ Added" while this module is in the deck: the add is felt, and focus stays put.
+  const [added, setAdded] = useState(false);
+  const done = added && i !== -1;
+  const add = (done || (i === -1 && deck.length < MAX)) && (
+    <button
+      type="button"
+      class={`btn deck-add${done ? ' done' : ''}`}
+      aria-disabled={done}
+      aria-label={done ? 'Added to deck' : undefined}
+      onClick={() => {
+        if (done) return;
+        setAdded(true);
+        setParams({ deck: [...deck, path].join(',') });
+      }}
+    >
+      <Icon name={done ? 'check' : 'plus'} />
+      {done ? 'Added' : 'Add to deck'}
     </button>
   );
-  if (!deck.length) return <div class="deck">{add}</div>;
+  // First in both branches, so the live region survives the deck appearing and announces the add.
+  const status = <span class="sr-only" role="status">{done ? 'Added to deck' : ''}</span>;
+  if (!deck.length) return <div class="deck">{status}{add}</div>;
   return (
     <div class="deck" role="group" aria-label={`${deckName(deck)} deck`}>
+      {status}
       {add}
       <button type="button" class="icon-btn" onClick={() => stepDeck(-1)} disabled={i <= 0} aria-label="Previous in deck" title="Previous in deck (Page Up)">
         <Icon name="back" />
