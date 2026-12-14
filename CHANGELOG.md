@@ -2,6 +2,7 @@
 
 ## 2.0 (December 2026)
 
+- **Download menu and GIF export:** the Print button in each module's header is now a download icon. It opens two choices: **Print report** (the same printout as before) and **Download animation GIF**, which records one loop of the page's animation, picture and legend, at the current playback speed and saves it as a GIF for slide decks or sharing. The button shows the progress, the same menu item stops it, and the animation is back where it was afterwards. A page without an animation offers only the report.
 - **UI settings:** the top bar menu's full screen, dark theme and original slide home page bubbles are now one gear bubble, UI settings. It opens a card with a sliding on/off switch for each, which stays open while you flip them; the home page switch shows on every page. The menu now has four bubbles (three on touch screens).
 - **Full screen margins:** on a screen 760 px tall or more, full screen now has 24 px above and below the page and 48 px at the sides (it was 12 and 32), and the buttons sit on the same margins. A 1280x720 projector keeps the tight layout, because Data Path would scroll with the margins.
 - **Back and version:** Back is its own round button at the top right, next to the menu, so going up a level is one click (it stays in full screen, where the breadcrumbs are hidden). The footer and About now say v2.0.

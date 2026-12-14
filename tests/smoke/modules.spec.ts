@@ -2,6 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { MODULES } from './module-list';
 
 const FILE = pathToFileURL(resolve('dist/index.html')).href;
@@ -820,16 +821,63 @@ test('printing holds the outcome frame and puts the page back afterwards', async
   await expect(said).toHaveText('');
 });
 
+test('the download menu prints a report or saves the animation as a GIF', async ({ page }) => {
+  // The shortest loop, at 2x, keeps the recording to a few seconds.
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem('nax-speed', '2'));
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/nci/cluster`);
+  const dl = page.getByRole('button', { name: 'Download', exact: true });
+  await dl.click();
+  await expect(dl).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Print report' })).toBeFocused();
+  await expect(page.locator('.dl-note')).toContainText('slide decks');
+  // Esc closes it and gives focus back.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.dl-menu')).toHaveCount(0);
+  await expect(dl).toBeFocused();
+  await expect(page.locator('.mod-head h1')).toHaveText('Cluster & DSF Lab');
+  await dl.click();
+  const saved = page.waitForEvent('download', { timeout: 100_000 });
+  await page.getByRole('button', { name: 'Download animation GIF' }).click();
+  await expect(page.getByRole('button', { name: /Stop making the GIF/ })).toBeVisible();
+  await expect(page.locator('.show')).toHaveJSProperty('inert', true);
+  // Shortcut keys wait until it is done: T would switch the theme mid-GIF, F would hide the menu in full screen.
+  const theme = await page.locator('html').getAttribute('data-theme');
+  for (const key of ['t', 'f']) await page.keyboard.press(key);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme!);
+  await expect(page.locator('body')).not.toHaveClass(/\bstage\b/);
+  await expect(page.getByRole('button', { name: /Stop making the GIF/ })).toBeVisible();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe('cluster-dsf-lab-data-placement.gif');
+  const bytes = readFileSync(await file.path());
+  expect(bytes.subarray(0, 6).toString()).toBe('GIF89a');
+  expect(bytes.length).toBeGreaterThan(20_000);
+  await expect(page.locator('.toast')).toHaveText('Saved cluster-dsf-lab-data-placement.gif');
+  // The page is back: clickable, and the animation plays again.
+  await expect(page.locator('.show')).toHaveJSProperty('inert', false);
+  await expect(page.locator('.playbar .pbtn').first()).toHaveAttribute('aria-label', 'Pause');
+  // And the keys work again.
+  await page.locator('.mod-head h1').press('t');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', theme!);
+  // A page without an animation offers only the report.
+  await page.goto(`${FILE}#/nci`);
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Download animation GIF' })).toBeDisabled();
+  await expect(page.locator('.dl-note')).toHaveText('This page has no animation to export.');
+  expect(errors).toEqual([]);
+});
+
 test('a printed page is a leave-behind: the picture, every step, the key numbers, the About text and the caveats', async ({ page }) => {
   // The width a sheet of paper gives (Letter or A4 with margins), not the 1600 px of the other tests.
   await page.setViewportSize({ width: 794, height: 1123 });
   await page.goto(`${FILE}#/nci/flow?tab=net`);
-  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await expect(page.locator('.print-steps')).toBeHidden();
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.print-steps')).toBeVisible();
   expect(await page.locator('.print-steps li').count()).toBeGreaterThanOrEqual(3);
-  for (const hidden of ['.bar', '.steps', '.print-btn', '.playbar .pbtn', '.playbar input.scrub']) await expect(page.locator(hidden).first(), hidden).toBeHidden();
+  for (const hidden of ['.bar', '.steps', '.dl', '.playbar .pbtn', '.playbar input.scrub']) await expect(page.locator(hidden).first(), hidden).toBeHidden();
   for (const shown of ['.mod-head h1', '.show-stage svg.diagram', '.show-facts', '.show-foot .kpis', '.side-about', '.illus-note', '.print-foot']) await expect(page.locator(shown).first(), shown).toBeVisible();
   // Which tab it is, and the disclaimer a customer must see with a simplified picture.
   await expect(page.getByRole('tab', { name: 'Virtual Networking' })).toBeVisible();

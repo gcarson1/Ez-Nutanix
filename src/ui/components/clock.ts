@@ -257,6 +257,9 @@ export interface Clock {
   t: number;
   playing: boolean;
   duration?: number;
+  /** Sim seconds per real second at full speed, and real seconds the last frame holds before looping (for the GIF export). */
+  rate: number;
+  hold: number;
   play: () => void;
   pause: () => void;
   toggle: () => void;
@@ -340,6 +343,8 @@ export function useClock(opts: ClockOptions): Clock {
     t,
     playing,
     duration: opts.duration,
+    rate: opts.rate,
+    hold: opts.loop === false ? 0 : opts.hold ?? 0.6,
     step: ats.length ? { index: Math.max(1, ats.filter((a) => a <= t + 1e-9).length), count: ats.length } : undefined,
     steps: inLoop,
     poster: opts.poster,

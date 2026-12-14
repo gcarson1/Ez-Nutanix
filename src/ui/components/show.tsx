@@ -9,6 +9,7 @@ import { stepSpeech, type Clock } from './clock';
 import type { Fact } from '../../content/types';
 import { Follow, Seg, Tip, type SegOption, type Tone } from './controls';
 import { Icon } from './Icon';
+import { addGifSource } from './gif';
 
 /** The open module's summary, set by the shell, shown at the foot of the right column. */
 export const ModuleInfo = createContext<{ summary: string; facts: { release: Fact; license: Fact } } | null>(null);
@@ -33,6 +34,7 @@ export function Show({ top, children, foot, side, clock, release, license, about
   const root = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const aside = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   // `foot` is usually <><Follow/><Kpis/></>: the caption goes under the picture, the rest to the right.
   const parts = toChildArray(foot).flatMap((c) => ((c as VNode).type === Fragment ? toChildArray((c as VNode<{ children?: ComponentChildren }>).props.children) : [c]));
   const isCaption = (c: unknown) => (c as VNode | null)?.type === Follow;
@@ -57,6 +59,8 @@ export function Show({ top, children, foot, side, clock, release, license, about
   // back where they were (same moment, playing or paused). Neither move is spoken as a step.
   const printClock = useRef(clock);
   printClock.current = clock;
+  // The header's download menu records this animation as a GIF.
+  useEffect(() => (clock ? addGifSource({ clock: () => printClock.current, stage: () => stage.current }) : undefined), [!!clock]);
   const held = useRef<{ t: number; playing: boolean } | null>(null);
   useEffect(() => {
     const stepAt = (c: Clock, t: number) => (c.steps?.length ? Math.max(1, c.steps.filter((s) => s.at <= t + 1e-9).length) : undefined);
@@ -152,7 +156,9 @@ export function Show({ top, children, foot, side, clock, release, license, about
     <div class="show" ref={root}>
       <div class="show-main" ref={main}>
         {top && <div class="show-top">{top}</div>}
-        <div class="show-stage">{children}</div>
+        <div class="show-stage" ref={stage}>
+          {children}
+        </div>
         {(caption.length > 0 || steps) && (
           <div class="show-under">
             {steps}

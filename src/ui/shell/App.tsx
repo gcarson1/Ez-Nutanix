@@ -1,7 +1,7 @@
 // App shell: top bar with breadcrumbs, the landing slide or the active module, presenter
 // panel, glossary, shortcuts and about dialogs, toasts and global keyboard shortcuts.
 import { Fragment, type ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoute, getRoute, replacePath, buildHash } from '../../state/route';
 import { MODULES, findModule, type ModuleDef } from '../modules/registry';
 import { GLOSSARY } from '../../content/glossary';
@@ -9,6 +9,8 @@ import { Icon } from '../components/Icon';
 import { ModuleInfo } from '../components/show';
 import lucideLicense from '../../assets/licenses/lucide.txt?raw';
 import montserratLicense from '../../assets/licenses/montserrat.txt?raw';
+import gifencLicense from '../../assets/licenses/gifenc.txt?raw';
+import { gifName, gifSource, recordGif } from '../components/gif';
 import { simKey, stepSpeed } from '../components/clock';
 import { Landing, type HomeDesign } from './Landing';
 import { CONFIG, VERSION } from './config';
@@ -378,6 +380,10 @@ function About({ onClose }: { onClose: () => void }) {
           <summary class="muted small">Typeface: Montserrat, SIL Open Font License 1.1</summary>
           <pre>{montserratLicense}</pre>
         </details>
+        <details class="credits">
+          <summary class="muted small">GIF encoder: gifenc, MIT license</summary>
+          <pre>{gifencLicense}</pre>
+        </details>
       </div>
       <div class="modal-foot">
         <button type="button" class="btn primary" onClick={onClose}>
@@ -393,6 +399,95 @@ function About({ onClose }: { onClose: () => void }) {
 function hostedLink(path: string, params: Record<string, string>): string {
   const { deck: _deck, ...rest } = params;
   return CONFIG.url + buildHash(path, rest);
+}
+
+/** The header's download button: print the page as a report, or save its animation as a GIF. */
+function DownloadMenu({ title }: { title: string }) {
+  const [open, setOpen] = useState(false);
+  const [canGif, setCanGif] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const stop = useRef<AbortController | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  // Leaving the page stops a GIF in the making.
+  useEffect(() => () => stop.current?.abort(), []);
+  useEffect(() => {
+    if (!open) return;
+    setCanGif(!!gifSource());
+    const close = () => {
+      setOpen(false);
+      ref.current?.querySelector<HTMLElement>('.dl-btn')?.focus();
+    };
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      close();
+      e.stopPropagation();
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey, true);
+    ref.current?.querySelector<HTMLElement>('.dl-opt')?.focus();
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [open]);
+  const gif = async () => {
+    if (stop.current) return stop.current.abort();
+    const src = gifSource();
+    if (!src) return;
+    const ac = new AbortController();
+    stop.current = ac;
+    setProgress(0);
+    try {
+      const blob = await recordGif(src, { signal: ac.signal, onProgress: setProgress, menu: ref.current });
+      // The file is named for the page and the choices on it (its tab and presets), so variants don't overwrite each other.
+      const choices = [...document.querySelectorAll('.mod [role="tab"][aria-selected="true"], .mod .seg [aria-pressed="true"]')].map((el) => el.textContent);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = gifName(title, ...choices);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      toast(`Saved ${a.download}`);
+    } catch (e) {
+      if (!ac.signal.aborted) toast(`Could not make the GIF: ${e instanceof Error ? e.message : String(e)}.`);
+    } finally {
+      stop.current = null;
+      setProgress(null);
+    }
+  };
+  const pct = Math.round((progress ?? 0) * 100);
+  const busy = progress !== null;
+  return (
+    <div class="dl" ref={ref}>
+      <button type="button" class={`btn dl-btn${busy ? ' busy' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} aria-label={busy ? `Download: making the GIF, ${pct}%` : 'Download'} title="Print a report, or download the animation as a GIF">
+        <Icon name="download" />
+        {busy && <span class="dl-pct" aria-hidden="true">{pct}%</span>}
+      </button>
+      {open && (
+        <div class="dl-menu" id={id}>
+          <button
+            type="button"
+            class="dl-opt"
+            onClick={() => {
+              setOpen(false);
+              window.print();
+            }}
+          >
+            <Icon name="printer" />
+            Print report
+          </button>
+          <button type="button" class="dl-opt" onClick={gif} disabled={!canGif && !busy}>
+            <Icon name={busy ? 'x' : 'film'} />
+            {busy ? `Stop making the GIF (${pct}%)` : 'Download animation GIF'}
+          </button>
+          <p class="dl-note">{canGif || busy ? 'Export the animation to use in slide decks and presentations, or to share. It records one loop at the current playback speed.' : 'This page has no animation to export.'}</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ModuleView({ def }: { def: ModuleDef }) {
@@ -413,10 +508,7 @@ function ModuleView({ def }: { def: ModuleDef }) {
           </h1>
         </div>
         <DeckNav />
-        <button type="button" class="btn print-btn" onClick={() => window.print()} title="Print this page, or save it as a PDF to leave behind">
-          <Icon name="printer" />
-          Print
-        </button>
+        <DownloadMenu title={c.title} />
       </header>
       <ModuleInfo.Provider value={{ summary: c.summary, facts: c.facts }}>
         <Component />

@@ -63,6 +63,7 @@ Tips:
 - The round back button at the top right goes up a level (Esc does the same). The menu button next to it drops notes, glossary and shortcuts as round bubbles. The last, **UI settings** (gear), opens three on/off switches: original slide home page, full screen and dark theme.
 - The **1x** button next to Play sets the playback speed for every animation, from 0.25x to 2x.
 - Click a step in the list to jump to it.
+- The **download** button in a module's header prints a report, or saves the animation as a GIF (one loop, at the current speed) to drop into a slide deck or share. Set the speed first to make a shorter GIF.
 - The **Cluster & DSF Lab** is one fixed 4-node cluster with six scenarios: data placement, live migration, planned shutdown, VM failover, drive failure and CVM fails.
 - On Protection & Capacity, the Copies tab's **Copies** and **Nodes** choices set the cluster to match the customer (RF2 or RF3, 3 to 12 nodes). Its other tabs show erasure coding and block and rack awareness.
 - **Decks**: the **Tracks** list at the end of the notes panel (P) starts a preset talk (VMware exit, Ransomware resilience, Kubernetes and AI, Day-2 operations), or press **Add to deck** in any module's header to build your own. The deck rides along in the link (`?deck=nci/hci,partial,...`), the header shows Previous · 2 of 5 · Next and End, and the same link is the follow-up to send. Every printout ends with the link to that exact view on the hosted copy (`url` in `src/config.json`).
