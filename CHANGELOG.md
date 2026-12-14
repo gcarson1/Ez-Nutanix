@@ -2,6 +2,7 @@
 
 ## 2.0 (December 2026)
 
+- **Node cutaway on the NCI page:** hover, tab to or tap a part of "What's in a node" (user VMs, CVM, hypervisor, hardware, NVMe, SSD, network ports) for a short card on what it is and what to know about it. The card fades in below the picture, so it never covers another part. Click a part to pin its card (hovering then changes nothing); click outside the diagram or press Esc to release it.
 - **UI settings:** the top bar menu's full screen, dark theme and original slide home page bubbles are now one gear bubble, UI settings. It opens a card with a sliding on/off switch for each, which stays open while you flip them; the home page switch shows on every page. The menu now has four bubbles (three on touch screens).
 - **Back and version:** Back is its own round button at the top right, next to the menu, so going up a level is one click (it stays in full screen, where the breadcrumbs are hidden). The footer and About now say v2.0.
 - **Motion and touch:**
