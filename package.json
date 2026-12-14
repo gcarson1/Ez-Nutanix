@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "gifenc": "1.0.3",
-    "lucide-preact": "^1.61.0",
+    "lucide-preact": "^1.90.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {
