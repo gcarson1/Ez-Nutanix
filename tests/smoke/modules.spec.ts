@@ -134,8 +134,8 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   const bubbles = page.getByRole('group', { name: 'Menu' }).getByRole('button');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
-  // Back, Notes, Glossary, Keyboard shortcuts and UI settings.
-  await expect(bubbles).toHaveCount(5);
+  // Notes, Glossary, Keyboard shortcuts and UI settings: Back is its own button in the bar, not in the menu.
+  await expect(bubbles).toHaveCount(4);
   // Esc closes it, keeps focus on the menu button and stays on the page.
   await page.keyboard.press('Escape');
   await expect(bubbles).toHaveCount(0);
@@ -188,6 +188,18 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test('Back is a button in the top bar, with no menu to open first, and the home page has none', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/nci/cluster`);
+  await expect(page.getByRole('group', { name: 'Menu' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to Nutanix Cloud Infrastructure' }).click();
+  await expect(page).toHaveURL(/#\/nci$/);
+  await page.getByRole('button', { name: 'Back to platform' }).click();
+  await expect(page.locator('main.home')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Back to/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test.describe('on a touch screen', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
@@ -196,8 +208,8 @@ test.describe('on a touch screen', () => {
     await page.goto(`${FILE}#/nci/cluster`);
     expect(await page.evaluate(() => matchMedia('(hover: none)').matches), 'a touch screen cannot hover').toBe(true);
     await page.getByRole('button', { name: 'Menu' }).tap();
-    // No keyboard here, so no Keyboard shortcuts bubble: Back, Notes, Glossary and UI settings.
-    await expect(page.getByRole('group', { name: 'Menu' }).getByRole('button')).toHaveCount(4);
+    // No keyboard here, so no Keyboard shortcuts bubble: Notes, Glossary and UI settings.
+    await expect(page.getByRole('group', { name: 'Menu' }).getByRole('button')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
     // The name lies over the Lab's scenario buttons: the tap must land on the bubble, not on them.
     await page.locator('.bubble[aria-label="Glossary"] .bubble-tip').tap();
@@ -613,7 +625,7 @@ test('external storage names every array with its own technology, no picker, Net
   await expect(page.locator('.xs-dia')).toContainText('Your existing array');
   await expect(page.locator('.kpi', { hasText: 'Supported arrays' })).toContainText('NetApp announced');
   await expect(page.locator('.kpi', { hasText: 'Supported arrays' }).locator('.v')).toHaveText('4');
-  await expect(page.locator('.foot-bar .ver')).toHaveText('v1.1');
+  await expect(page.locator('.foot-bar .ver')).toHaveText('v2.0');
   expect(errors).toEqual([]);
 });
 

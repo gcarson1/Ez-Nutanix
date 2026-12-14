@@ -60,7 +60,7 @@ Tips:
 - Start with **Take the tour** on the home page. It walks the panes bottom-up: infrastructure, then services, then Nutanix Central.
 - Search matches keywords ("balance tcp", "metro", "erasure coding"), forgives typos, and knows older names (Calm, Beam) and acronyms (DR, NKP, VPC). It opens the module, or the exact tab or choice inside it, with that option outlined.
 - Animations start on their own and loop. A step whose caption needs more time plays slower, at least 0.3 seconds per word. Drag the scrub bar to pause on a moment; press Play (or Space) to carry on.
-- The top right menu button drops the other actions (back, notes, glossary, shortcuts) as round bubbles. The last, **UI settings** (gear), opens three on/off switches: original slide home page, full screen and dark theme.
+- The round back button at the top right goes up a level (Esc does the same). The menu button next to it drops notes, glossary and shortcuts as round bubbles. The last, **UI settings** (gear), opens three on/off switches: original slide home page, full screen and dark theme.
 - The **1x** button next to Play sets the playback speed for every animation, from 0.25x to 2x.
 - Click a step in the list to jump to it.
 - The **Cluster & DSF Lab** is one fixed 4-node cluster with six scenarios: data placement, live migration, planned shutdown, VM failover, drive failure and CVM fails.
@@ -86,7 +86,7 @@ Edit `src/config.json`:
 }
 ```
 
-The footer is one line: the version (from `package.json`, so `1.1.0` shows as `v1.1`), About this explorer (the disclaimer shows on hover and in full inside About), then the credit and each author with their Slack handle. Rebuild after editing.
+The footer is one line: the version (from `package.json`, so `2.0.0` shows as `v2.0`), About this explorer (the disclaimer shows on hover and in full inside About), then the credit and each author with their Slack handle. Rebuild after editing.
 
 ## Editing content
 

@@ -585,7 +585,7 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 @keyframes deck-check { from { stroke-dashoffset: 24; } }
 .deck-pos { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deck .icon-btn:disabled { opacity: 0.35; cursor: default; }
-body.stage .mod-head { padding-right: 6.5rem; }   /* room for the stage's exit and menu buttons */
+body.stage .mod-head { padding-right: 9.5rem; }   /* room for the stage's back, exit and menu buttons */
 /* The tour button sits at the right of the home page's title. */
 .hm-head > .tour-btn { margin-left: auto; }
 /* The preset tracks in the notes panel. */

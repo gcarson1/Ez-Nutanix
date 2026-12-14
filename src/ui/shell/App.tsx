@@ -630,9 +630,14 @@ export function App() {
               <Icon name="exit-fullscreen" />
             </button>
           )}
+          {def && (
+            // Out of the menu, so going up a level is one click (it is also here in full screen, where the breadcrumbs are gone).
+            <button type="button" class="menu-btn" onClick={() => goUp(def.parent)} aria-label={`Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`} title={`Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'} (Esc)`}>
+              <Icon name="back" />
+            </button>
+          )}
           <BarMenu
             items={[
-              ...(def ? [{ label: `Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`, icon: 'back', keys: 'Esc', run: () => goUp(def.parent) }] : []),
               { label: NOTES.label, icon: NOTES.icon, keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
               { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
               // Touch screens have no keyboard, so the shortcuts list stays out of their menu: one choice fewer.

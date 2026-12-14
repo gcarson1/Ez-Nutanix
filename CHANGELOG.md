@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.0 (December 2026)
 
-- **UI settings:** the top bar menu's full screen, dark theme and original slide home page bubbles are now one gear bubble, UI settings. It opens a card with a sliding on/off switch for each, which stays open while you flip them; the home page switch shows on every page. The menu now has five bubbles (four on the home page and on touch screens).
+- **UI settings:** the top bar menu's full screen, dark theme and original slide home page bubbles are now one gear bubble, UI settings. It opens a card with a sliding on/off switch for each, which stays open while you flip them; the home page switch shows on every page. The menu now has four bubbles (three on touch screens).
+- **Back and version:** Back is its own round button at the top right, next to the menu, so going up a level is one click (it stays in full screen, where the breadcrumbs are hidden). The footer and About now say v2.0.
 - **Motion and touch:**
   - Add to deck stays in place as a filled green "✓ Added": the check draws itself and the button pulses once.
   - Play/pause and the menu button blur from one icon into the other.
