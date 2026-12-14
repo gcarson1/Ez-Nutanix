@@ -842,7 +842,7 @@ test('a printed page is a leave-behind: the picture, every step, the key numbers
 });
 
 test('F turns on the stage: the bar folds into a pill, the footer goes, and no module scrolls at projector sizes', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const errors = watchErrors(page);
   // The browser refuses full screen here, as some do, so the stage is layout only: in CI's Linux Chromium a real
   // full screen window can't be resized to the projector sizes below.
@@ -856,8 +856,14 @@ test('F turns on the stage: the bar folds into a pill, the footer goes, and no m
   await expect(page.locator('.foot-bar')).toBeHidden();
   await expect(page.locator('.crumbs')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
-  for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }]) {
+  for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size);
+    // Margins around the edges: 48px at the sides from 760px tall, the tight 32px on a 720p projector.
+    await page.goto(`${FILE}#/nci/cluster`);
+    await expect(page.locator('.mod-head h1')).toBeVisible();
+    const left = (await page.locator('.mod-head h1').boundingBox())!.x;
+    if (size.height < 760) expect(left, `${size.width}x${size.height}`).toBe(32);
+    else expect(left, `${size.width}x${size.height}`).toBeGreaterThanOrEqual(48);
     for (const m of MODULES) {
       await page.goto(`${FILE}#/${m.content.path}`);
       await expect(page.locator('.mod-head h1')).toHaveText(m.content.title);

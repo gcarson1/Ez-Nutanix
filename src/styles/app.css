@@ -459,6 +459,12 @@ body.stage .bar { position: fixed; top: var(--sp-3); right: var(--sp-3); height:
 body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 /* On a projector the picture may draw a little smaller (68%, not 85%) so it fits 1280x720 with no scrolling, Linux font wrapping included. */
 @media (min-width: 1101px) { body.stage .mod { --floor: 0.68; padding-bottom: var(--sp-3); } }
+/* A screen 760px tall or more has room for margins around the edges (24px above and below, 48px at the sides, the buttons on the same
+   margins). 1280x720 does not: with them Data Path scrolls, so a 720p projector keeps the tight layout above. */
+@media (min-width: 1101px) and (min-height: 760px) {
+  body.stage .mod { padding: var(--sp-6) 3rem; }
+  body.stage .bar { top: var(--sp-6); right: 3rem; }
+}
 /* The top bar's menu: one round button; its actions drop down as separate bubbles. */
 .bar-menu { position: relative; flex: none; }
 .menu-btn, .bubble {
