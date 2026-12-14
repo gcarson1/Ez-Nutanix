@@ -40,7 +40,9 @@ test('the menu switches the home page to the original slide design, and back, an
   await expect(page.locator('.hm')).toBeVisible();
   const pick = async () => {
     await page.getByRole('button', { name: 'Menu' }).click();
-    await page.getByRole('button', { name: 'Original slide home page' }).click();
+    await page.getByRole('button', { name: 'UI settings' }).click();
+    await page.getByRole('switch', { name: 'Original slide home page' }).click();
+    await page.keyboard.press('Escape');
   };
   await pick();
   await expect(page.locator('.slide')).toBeVisible();
@@ -54,12 +56,13 @@ test('the menu switches the home page to the original slide design, and back, an
     await page.keyboard.press('Escape');
     await expect(page.locator('.slide')).toBeVisible();
   }
-  // Only the home page has the switch, and the choice survives a reload.
+  // The choice survives a reload, and the switch shows it on every page.
   await page.reload();
   await expect(page.locator('.slide')).toBeVisible();
   await page.getByRole('button', { name: 'Nutanix Cloud Infrastructure' }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
-  await expect(page.getByRole('button', { name: 'Original slide home page' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'UI settings' }).click();
+  await expect(page.getByRole('switch', { name: 'Original slide home page' })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await page.goto(FILE);
   // The click waits for the page to settle, so the key handler is in place when H is pressed.
@@ -131,21 +134,33 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   const bubbles = page.getByRole('group', { name: 'Menu' }).getByRole('button');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
-  await expect(bubbles).toHaveCount(6);
+  // Back, Notes, Glossary, Keyboard shortcuts and UI settings.
+  await expect(bubbles).toHaveCount(5);
   // Esc closes it, keeps focus on the menu button and stays on the page.
   await page.keyboard.press('Escape');
   await expect(bubbles).toHaveCount(0);
   await expect(menu).toBeFocused();
   await expect(page).toHaveURL(/#\/nci\/cluster$/);
-  // The theme bubble is a toggle: one click turns dark on and closes the menu.
+  // UI settings opens its switches; the theme switch turns dark on and the card stays open to show it.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await menu.click();
-  await page.getByRole('button', { name: 'Dark theme' }).click();
+  const settings = page.getByRole('button', { name: 'UI settings' });
+  await settings.click();
+  await expect(settings).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('group', { name: 'UI settings' }).getByRole('switch')).toHaveText([/Original slide home page/, /Full screen/, /Dark theme/]);
+  const dark = page.getByRole('switch', { name: 'Dark theme' });
+  await expect(dark).toHaveAttribute('aria-checked', 'false');
+  await dark.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(dark).toHaveAttribute('aria-checked', 'true');
+  await expect(dark).toBeFocused();
+  // Esc from a switch closes the whole menu and hands focus back to the menu button.
+  await page.keyboard.press('Escape');
   await expect(bubbles).toHaveCount(0);
   await expect(menu).toBeFocused();
+  // Opening the menu again starts with the settings folded.
   await menu.click();
-  await expect(page.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('switch')).toHaveCount(0);
   // A click anywhere else closes it.
   await page.locator('.mod-head h1').click();
   await expect(bubbles).toHaveCount(0);
@@ -164,11 +179,12 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
-  // On the home page there is nothing to go back to, and the home page's own switch takes that place.
+  // On the home page there is nothing to go back to.
   await page.goto(FILE);
   await menu.click();
-  await expect(bubbles).toHaveCount(6);
-  await expect(page.getByRole('button', { name: 'Original slide home page' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(bubbles).toHaveCount(4);
+  await page.getByRole('button', { name: 'UI settings' }).click();
+  await expect(page.getByRole('switch', { name: 'Original slide home page' })).toHaveAttribute('aria-checked', 'false');
   expect(errors).toEqual([]);
 });
 
@@ -180,8 +196,8 @@ test.describe('on a touch screen', () => {
     await page.goto(`${FILE}#/nci/cluster`);
     expect(await page.evaluate(() => matchMedia('(hover: none)').matches), 'a touch screen cannot hover').toBe(true);
     await page.getByRole('button', { name: 'Menu' }).tap();
-    // No keyboard here, so no Keyboard shortcuts bubble: five choices, not six.
-    await expect(page.getByRole('group', { name: 'Menu' }).getByRole('button')).toHaveCount(5);
+    // No keyboard here, so no Keyboard shortcuts bubble: Back, Notes, Glossary and UI settings.
+    await expect(page.getByRole('group', { name: 'Menu' }).getByRole('button')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
     // The name lies over the Lab's scenario buttons: the tap must land on the bubble, not on them.
     await page.locator('.bubble[aria-label="Glossary"] .bubble-tip').tap();

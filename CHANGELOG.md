@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **UI settings:** the top bar menu's full screen, dark theme and original slide home page bubbles are now one gear bubble, UI settings. It opens a card with a sliding on/off switch for each, which stays open while you flip them; the home page switch shows on every page. The menu now has five bubbles (four on the home page and on touch screens).
 - **Motion and touch:**
   - Add to deck stays in place as a filled green "✓ Added": the check draws itself and the button pulses once.
   - Play/pause and the menu button blur from one icon into the other.

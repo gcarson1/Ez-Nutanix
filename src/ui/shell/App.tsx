@@ -186,13 +186,18 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
 }
 
 type Bubble = { label: string; icon: string; keys: string; pressed?: boolean; run: () => void };
+type Setting = { label: string; keys: string; on: boolean; run: () => void };
 
 // The menu is opened often: after the first few opens in a session its bubbles appear at once, not one by one.
 let menuOpens = 0;
 
-/** The top bar's actions behind one round menu button: they drop down as separate bubbles. */
-function BarMenu({ items }: { items: Bubble[] }) {
+/**
+ * The top bar's actions behind one round menu button: they drop down as separate bubbles. The last,
+ * UI settings, opens a card of on/off switches under it that stays open while they are flipped.
+ */
+function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) {
   const [open, setOpen] = useState(false);
+  const [sets, setSets] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   // A layout effect, so the listeners are there before the next key: an Esc pressed at once must not reach the page's Esc (up a level).
@@ -228,7 +233,10 @@ function BarMenu({ items }: { items: Bubble[] }) {
         class="menu-btn"
         ref={btn}
         onClick={() => {
-          if (!open) menuOpens++;
+          if (!open) {
+            menuOpens++;
+            setSets(false);
+          }
           setOpen(!open);
         }}
         aria-expanded={open}
@@ -265,6 +273,24 @@ function BarMenu({ items }: { items: Bubble[] }) {
               </span>
             </button>
           ))}
+          <button type="button" class="bubble" style={{ '--i': items.length }} aria-label="UI settings" aria-expanded={sets} onClick={() => setSets(!sets)}>
+            <Icon name="settings" />
+            <span class="bubble-tip" aria-hidden="true">
+              UI settings
+            </span>
+          </button>
+          {sets && (
+            <div class="settings" role="group" aria-label="UI settings">
+              {settings.map((s) => (
+                // The whole row is the switch: one big target, and screen readers hear its name and on/off.
+                <button key={s.label} type="button" class="set-row" role="switch" aria-checked={s.on} onClick={s.run}>
+                  <span class="set-l">{s.label}</span>
+                  <kbd>{s.keys}</kbd>
+                  <span class="knob" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -609,11 +635,13 @@ export function App() {
               ...(def ? [{ label: `Back to ${def.parent ? findModule(def.parent)?.content.title : 'platform'}`, icon: 'back', keys: 'Esc', run: () => goUp(def.parent) }] : []),
               { label: NOTES.label, icon: NOTES.icon, keys: 'P', pressed: panel === 'presenter', run: () => setPanel(panel === 'presenter' ? null : 'presenter') },
               { label: 'Glossary', icon: 'book', keys: 'G', pressed: panel === 'glossary', run: () => setPanel(panel === 'glossary' ? null : 'glossary') },
-              { label: 'Full screen', icon: 'fullscreen', keys: 'F', pressed: stage, run: toggleStage },
-              ...(!route.path ? [{ label: 'Original slide home page', icon: 'layers', keys: 'H', pressed: home === 'slide', run: toggleHome }] : []),
               // Touch screens have no keyboard, so the shortcuts list stays out of their menu: one choice fewer.
               ...(matchMedia('(hover: none)').matches ? [] : [{ label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') }]),
-              { label: 'Dark theme', icon: 'moon', keys: 'T', pressed: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+            ]}
+            settings={[
+              { label: 'Original slide home page', keys: 'H', on: home === 'slide', run: toggleHome },
+              { label: 'Full screen', keys: 'F', on: stage, run: toggleStage },
+              { label: 'Dark theme', keys: 'T', on: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
             ]}
           />
         </div>
