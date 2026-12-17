@@ -25,6 +25,7 @@ export const content: ModuleContent = {
     { k: 'Two-node copies', v: 'Data 2 copies (one per node), metadata 4 copies' },
     { k: 'Single-node async DR', v: 'Recovery point objective (RPO) of 6 hours only, per Nutanix guidance (check your release)' },
     { k: 'Adding a node', v: '1 node: not supported · 2 nodes: to three from AOS 7.6 on AHV · 3 nodes: Expand Cluster' },
+    { k: 'Nutanix Element (announced Dec 2026, not shipping yet)', v: 'For smaller environments: AHV on up to 4 nodes, licensed from 1 to 200 cores, as HCI or compute-only with Dell, Everpure, Lenovo or NetApp arrays. Expected early 2027 through partners' },
   ],
   qa: [
     {

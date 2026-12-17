@@ -531,12 +531,25 @@ Time-bound status strings, with the re-check due before they go stale (`tests/en
 
 | String | Where | Re-check by |
 |---|---|---|
-| NKP Metal "introduced with NKP 2.19; confirm its support status" | `src/content/status.ts` | 2026-12-15 or the next NKP release note |
+| NKP Metal "introduced with NKP 2.19; confirm its support status" | `src/content/status.ts` | next NKP release note (re-checked 2026-12-17: no NKP release after 2.19, CNA-11) |
 | NAI full solution "targeted for the second half of 2026" | `ai/content.ts` Q&A | 2027-01-01 (test fails then) |
 | Semantic routing "planned for NAI 2.10" (OWN-3) | `ai/gateway.tsx`, `ai/content.ts` | next NAI release note |
 | NAI KV-cache offload and multi-node serving "tech preview"; header rate limits "tech preview" | `ai/speed.tsx`, `ai/gpus.tsx`, `ai/gateway.tsx` | next NAI release note |
 | NetApp ONTAP "announced, not yet generally available" | `partial/` | next Nutanix Cloud Infrastructure release note |
+| Nutanix Element "announced Dec 2026, expected early 2027 through partners" (ELM-1) | `edge/content.ts`, `partial/content.ts` key numbers | Element's general availability announcement, or 2027-04-01, whichever comes first |
 | UBA anomaly detection announced for SaaS May 2026, On-Prem Pro in 2.1 | `datalens/` | next Data Lens release |
+
+## 26. Nutanix Element and NKP Metal re-check (December 2026)
+
+From the December 17, 2026 update check, both items approved by the owner.
+
+| ID | Claim (as the app states it) | What I found | Source(s) | Checked | Decision |
+|---|---|---|---|---|---|
+| ELM-1 | Nutanix Element, announced Dec 3, 2026, for smaller environments: AHV on up to 4 physical nodes, licensed from 1 to 200 cores, as hyperconverged (HCI) or compute-only nodes with Dell, Everpure, Lenovo or NetApp storage arrays. Expected early 2027 through Nutanix partners; not shipping yet. | Press release (Dec 3, 2026): "scaling up to four physical nodes"; "flexible licensing for one to a maximum of 200 cores"; "the hyperconverged infrastructure option" and "the compute-only option for use alongside external storage"; "enterprise storage array systems from Dell, Everpure, Lenovo, and NetApp"; "expected to be available globally in early calendar 2027"; deployment and first-line support "expected to be available through Nutanix partners"; "the mature Nutanix AHV hypervisor". The release does not mention NCI-Edge, ROBO or edge, does not say Element replaces anything, and does not name the compute-only license; that it is NCI-C (as the check summary put it) is not in the release, so the app does not say so. | [pr-element] | 2026-12-17 | added as a key number on Edge & ROBO and on "Don't want the full stack?", marked announced; NCI-Edge (LIC-7) and the NetApp ONTAP status (EXT-15) are unchanged; Lenovo arrays are named only as Element's list, not added to the NCI external storage arrays |
+| CNA-11 (re-check) | NKP Metal wording unchanged: "introduced with NKP 2.19 in October 2026; confirm its support status with Nutanix". | The Nutanix product updates list shows no NKP release after NKP 2.19 (Oct 20, 2026); the newest NKP post is still 2.19. No page found that gives NKP Metal a support stage. | [nkp219]; [nx-updates] | 2026-12-17 | keep; the re-check moves from 2026-12-15 to the next NKP release note (section 25 table) |
+
+[pr-element]: https://www.nutanix.com/press-releases/2026/nutanix-element-enterprise-grade-virtualization
+[nx-updates]: https://next.nutanix.com/product-updates
 
 ---
 
