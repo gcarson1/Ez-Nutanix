@@ -24,6 +24,7 @@ export const content: ModuleContent = {
     { k: 'Array protocol', v: 'NVMe/TCP on Ethernet; PowerFlex uses Dell’s client (SDC); NetApp uses NFS' },
     { k: 'Volumes', v: 'One array volume per VM disk, with the array’s own snapshots and clones, on the generally available arrays' },
     { k: 'FlashArray cluster', v: '3 to 32 nodes, one FlashArray, new cluster only' },
+    { k: 'Nutanix Element (announced Dec 2026, not shipping yet)', v: 'A smaller offering, up to 4 nodes and 1 to 200 cores, with a compute-only option on Dell, Everpure, Lenovo or NetApp arrays. Expected early 2027 through partners' },
     { k: 'ESXi cluster size', v: 'Up to 48 hosts (vSphere 7.0, AOS 6.8)' },
     { k: 'vSphere 8 end of general support', v: 'Oct 2027, as Nutanix states it' },
   ],
