@@ -23,6 +23,7 @@ const hashOf = (path: string, params: Record<string, string> = {}) => {
 test('"balance tcp" opens AHV Networking with the LACP bond picked', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(FILE);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   const box = page.getByRole('combobox', { name: 'Search modules and settings' });
   await box.fill('balance tcp');
   const first = page.getByRole('option').first();
@@ -34,7 +35,7 @@ test('"balance tcp" opens AHV Networking with the LACP bond picked', async ({ pa
   const lacp = page.getByRole('group', { name: 'Bond type' }).getByRole('button', { name: 'LACP' });
   await expect(lacp).toHaveAttribute('aria-pressed', 'true');
   await expect(lacp).toHaveClass(/found/);
-  await expect(box).toHaveValue('');
+  await expect(page.locator('.search-input')).toHaveValue('');   // closed, so hidden from role queries
   expect(errors).toEqual([]);
 });
 
@@ -59,12 +60,28 @@ test('search works from the keyboard on any page: / focuses, arrows pick, Esc cl
 
 test('a module result opens the module, and no match says so', async ({ page }) => {
   await page.goto(FILE);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   const box = page.getByRole('combobox', { name: 'Search modules and settings' });
   await box.fill('qqqzz');
   await expect(page.getByText('No matches.')).toBeVisible();
   await box.fill('ransomware');
   await page.getByRole('option').first().click();
   await expect(page.locator('.mod-head h1')).toHaveText('Data Lens');
+});
+
+test('the search is a small pill that stretches open, and the magnifier closes it', async ({ page }) => {
+  await page.goto(FILE);
+  const box = page.getByRole('combobox', { name: 'Search modules and settings' });
+  const btn = page.getByRole('button', { name: 'Search', exact: true });
+  await expect(box).toBeHidden();
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
+  await btn.click();
+  await expect(box).toBeFocused();
+  await box.fill('metro');
+  await btn.click();
+  await expect(box).toBeHidden();
+  await expect(page.locator('.search-input')).toHaveValue('');   // closed, so hidden from role queries
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('on a phone the search is an icon that opens over the top bar', async ({ page }) => {

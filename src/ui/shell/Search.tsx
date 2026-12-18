@@ -1,6 +1,7 @@
 // The top-bar search: type a few words ("balance tcp", "metro", "erasure coding") and open the
 // module, or the exact tab or choice inside it, that they describe. "/" or Ctrl/⌘ K focuses it.
-// On narrow screens it is an icon that opens the field over the top bar.
+// Closed it is a small round pill (an icon on narrow screens). Opening stretches it, and the magnifier
+// melts off its end into a circle of its own (the #melt filter; styles in app.css).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { MODULES } from '../modules/registry';
 import { MODULE_WORDS, SCENES } from '../../content/scenes';
@@ -16,7 +17,7 @@ let built: SearchIndex | undefined;
 const getIndex = () => (built ??= buildIndex(MODULES, SCENES, MODULE_WORDS));
 
 let focusSearch = () => undefined as void;
-/** Focuses the search field (opening it first on narrow screens). */
+/** Opens the search field and focuses it. */
 export function openSearch() {
   focusSearch();
 }
@@ -60,25 +61,21 @@ export function Search() {
   const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
-  // Narrow screens only: the field is open over the top bar.
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const typed = q.trim();
   const hits = useMemo(() => (typed ? search(getIndex(), typed) : []), [typed]);
-  const showPop = focused && (hits.length > 0 || typed.length >= 2 || !typed);
+  const showPop = open && focused && (hits.length > 0 || typed.length >= 2 || !typed);
 
   useEffect(() => {
     focusSearch = () => {
       setOpen(true);
-      // At once where the field is already showing, so keys typed straight after / land in it; again
-      // after a frame for narrow screens, where the field appears only once it is open.
+      // The hidden field can't take focus, and waiting for the render would lose keys typed straight after /.
+      wrap.current?.classList.add('open');
       input.current?.focus();
-      requestAnimationFrame(() => {
-        input.current?.focus();
-        input.current?.select();
-      });
+      input.current?.select();
     };
     return () => {
       focusSearch = () => undefined;
@@ -125,14 +122,40 @@ export function Search() {
         if (!q) setOpen(false);
       }}
     >
-      <button type="button" class="icon-btn search-btn" onClick={openSearch} aria-label="Search" title="Search (/)">
+      {/* Blurs the circle and the pill into one shape, then cuts it at two levels: the border, and the fill 1px inside it. */}
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+        <filter id="melt" x="-10%" y="-50%" width="120%" height="200%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blur" />
+          <feColorMatrix in="blur" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 15 -6" result="outer" />
+          <feColorMatrix in="blur" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 15 -7" result="inner" />
+          <feFlood class="melt-line" />
+          <feComposite in2="outer" operator="in" result="line" />
+          <feFlood class="melt-fill" />
+          <feComposite in2="inner" operator="in" result="fill" />
+          <feMerge>
+            <feMergeNode in="line" />
+            <feMergeNode in="fill" />
+          </feMerge>
+        </filter>
+      </svg>
+      <span class="melt" aria-hidden="true" />
+      <button
+        type="button"
+        class="search-btn"
+        // Keeps focus in the field, so closing from here isn't undone by the blur closing it first.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={open ? close : openSearch}
+        aria-label="Search"
+        aria-expanded={open}
+        title={open ? 'Close search (Esc)' : 'Search (/)'}
+      >
         <Icon name="search" />
+        <span class="search-word">Search</span>
       </button>
       <div class="search-field">
-        <Icon name="search" class="search-ico" />
         <input
           ref={input}
-          class="input search-input"
+          class="search-input"
           type="search"
           enterKeyHint="go"
           autoComplete="off"
@@ -151,7 +174,6 @@ export function Search() {
           }}
           onKeyDown={onKey}
         />
-        {!focused && !q && <kbd class="search-key">/</kbd>}
         <button type="button" class="icon-btn search-close" onClick={close} aria-label="Close search">
           <Icon name="x" />
         </button>
