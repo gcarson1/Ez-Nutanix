@@ -36,6 +36,16 @@ body { min-height: 100vh; }
 /* ── landing ───────────────────────────────────────────────────────── */
 .slide-wrap { background: var(--bg); flex: 1; display: flex; flex-direction: column; }
 
+/* Guided tour: a round button fixed to the bottom right of the home page; the footer's text keeps clear of it. */
+.tour-btn {
+  position: fixed; right: var(--sp-6); bottom: var(--sp-6); z-index: 20; display: grid; place-items: center;
+  width: 3.5rem; height: 3.5rem; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--ink-text); cursor: pointer;
+  box-shadow: 0 0.5rem 1.5rem -0.25rem rgb(0 0 0 / 0.45); transition: background-color var(--t-fast) var(--ease);
+}
+.tour-btn:hover { background: var(--ink-hover); }
+.tour-btn svg { width: 1.5rem; height: 1.5rem; }
+body:has(.tour-btn) .foot-bar .in { padding-right: calc(var(--gutter) + 4.5rem); }
+
 /* tour spotlight */
 .tour-on .hm-card { transition: none; }
 .spot { position: relative; z-index: 60; box-shadow: 0 0 0 0.25rem #fff, 0 0 0 100vmax rgba(3, 3, 6, 0.72) !important; transform: none !important; }
@@ -613,8 +623,6 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 .show-side section p, .show-side section ul { font-size: var(--fs-13); color: var(--text-2); line-height: 1.5; }
 .show-side .points li p { font-size: var(--fs-12); }
 
-.tour-btn svg { width: 1rem; height: 1rem; }
-
 /* Decks (shell/deck.tsx): Add to deck, and the deck's Previous · n of N · Next, in a module's header. */
 .deck { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
 .deck-add { height: 1.75rem; padding-top: 0; padding-bottom: 0; margin-right: var(--sp-2); }
@@ -628,8 +636,6 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 .deck-pos { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deck .icon-btn:disabled { opacity: 0.35; cursor: default; }
 body.stage .mod-head { padding-right: 9.5rem; }   /* room for the stage's back, exit and menu buttons */
-/* The tour button sits at the right of the home page's title. */
-.hm-head > .tour-btn { margin-left: auto; }
 /* The preset tracks in the notes panel. */
 .tracks { display: grid; gap: var(--sp-1); }
 .tracks button { display: grid; gap: var(--sp-0h); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); background: none; color: var(--text); text-align: left; cursor: pointer; }
@@ -667,7 +673,6 @@ body.stage .mod-head { padding-right: 9.5rem; }   /* room for the stage's back, 
 
 /* home (N2-020): the platform as a labeled stack of neutral cards */
 .hm { max-width: var(--wide); width: 100%; margin: 0 auto; padding: var(--sp-6) var(--gutter) var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4); }
-.hm-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
 .hm-title { font-size: var(--fs-28); letter-spacing: -0.015em; }
 .hm-stack { display: flex; flex-direction: column; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg-2); }
 .hm-band { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--sp-4); align-items: start; padding: var(--sp-4); }
@@ -729,7 +734,6 @@ body.stage .mod-head { padding-right: 9.5rem; }   /* room for the stage's back, 
   width: 100%; max-width: 92rem; margin: 0 auto; padding: var(--sp-10) var(--gutter) var(--sp-8);
   display: flex; flex-direction: column; justify-content: center; gap: var(--slide-gap); flex: 1;
 }
-.slide-head { display: flex; align-items: center; justify-content: center; gap: var(--sp-4); flex-wrap: wrap; }
 .slide-title {
   text-align: center; color: var(--text); font-weight: 700; letter-spacing: -0.028em; line-height: 1.12;
   font-size: clamp(1.75rem, 1.1rem + 2.1vw, 3.25rem); margin: 0 auto var(--sp-4); max-width: 22em;

@@ -57,7 +57,7 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 
 Tips:
 
-- Start with **Take the tour** on the home page. It walks the panes bottom-up: infrastructure, then services, then Nutanix Central.
+- Start with **Take the tour** (the round compass button, bottom right) on the home page. It walks the panes bottom-up: infrastructure, then services, then Nutanix Central.
 - Search matches keywords ("balance tcp", "metro", "erasure coding"), forgives typos, and knows older names (Calm, Beam) and acronyms (DR, NKP, VPC). It opens the module, or the exact tab or choice inside it, with that option outlined.
 - Animations start on their own and loop. A step whose caption needs more time plays slower, at least 0.3 seconds per word. Drag the scrub bar to pause on a moment; press Play (or Space) to carry on.
 - The round back button at the top right goes up a level (Esc does the same). The menu button next to it drops notes, glossary and shortcuts as round bubbles. The last, **UI settings** (gear), opens three on/off switches: original slide home page, full screen and dark theme.

@@ -147,13 +147,10 @@ function Pane({ c, sub, cls, tour, children }: { c: Card; sub?: string; cls?: st
 }
 
 /** The original slide: Nutanix Central, the services row, infrastructure, then "Don't want the full stack?". */
-function Slide({ head }: { head: preact.ComponentChildren }) {
+function Slide() {
   return (
     <div class="slide">
-      <div class="slide-head">
-        <h1 class="slide-title">One Platform For All Apps, Data &amp; AI Anywhere</h1>
-        {head}
-      </div>
+      <h1 class="slide-title">One Platform For All Apps, Data &amp; AI Anywhere</h1>
 
       <section class="band central" data-tour="central" aria-label="Nutanix Central">
         <button type="button" class="central-head" data-pane="central" data-path="central" onClick={(e) => go('central', undefined, e.currentTarget as HTMLElement)}>
@@ -275,23 +272,13 @@ export function Landing({ design = 'stack' }: { design?: HomeDesign }) {
   }, [tour]);
 
   const step = tour !== null ? TOUR[tour] : null;
-  const head =
-    tour === null ? (
-      <button type="button" class="btn tour-btn" ref={startBtn} onClick={() => setTour(0)}>
-        <Icon name="compass" />
-        Take the tour
-      </button>
-    ) : null;
   return (
     <div class={`slide-wrap${design === 'slide' ? ' is-slide' : ''}${tour !== null ? ' tour-on' : ''}`} ref={wrap}>
       {design === 'slide' ? (
-        <Slide head={head} />
+        <Slide />
       ) : (
         <div class="hm">
-          <div class="hm-head">
-            <h1 class="hm-title">One platform for all apps, data and AI, anywhere</h1>
-            {head}
-          </div>
+          <h1 class="hm-title">One platform for all apps, data and AI, anywhere</h1>
 
           <div class="hm-stack">
             <Band label="Manage" tour="central">
@@ -352,6 +339,12 @@ export function Landing({ design = 'stack' }: { design?: HomeDesign }) {
             Click any card to see how it works. Press <kbd>?</kbd> for shortcuts and <kbd>P</kbd> for {__CUSTOMER__ ? 'notes' : 'presenter notes'}.
           </p>
         </div>
+      )}
+
+      {tour === null && (
+        <button type="button" class="tour-btn" ref={startBtn} onClick={() => setTour(0)} aria-label="Take the tour" title="Take the tour">
+          <Icon name="compass" />
+        </button>
       )}
 
       {step && tour !== null && (
