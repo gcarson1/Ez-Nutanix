@@ -124,7 +124,7 @@ export function Search() {
     >
       {/* Blurs the circle and the pill into one shape, then cuts it at two levels: the border, and the fill 1px inside it. */}
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
-        <filter id="melt" x="-10%" y="-50%" width="120%" height="200%" color-interpolation-filters="sRGB">
+        <filter id="melt" color-interpolation-filters="sRGB">
           <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blur" />
           <feColorMatrix in="blur" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 15 -6" result="outer" />
           <feColorMatrix in="blur" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 15 -7" result="inner" />

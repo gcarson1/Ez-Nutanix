@@ -559,16 +559,18 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
   transition: flex-basis var(--spring), min-width var(--spring);
 }
 /* Open, it gives up width before the breadcrumb does. */
-.search.open { --melt-fill: var(--bg-2); flex: 0 10000 21rem; min-width: 13rem; }
+.search.open { --melt-fill: var(--bg-2); flex: 0 10000 24rem; min-width: 17rem; }
 .search:not(.open):hover { --melt-fill: var(--line); }
 .search.open:focus-within { --melt-line: var(--text); }
 .melt-line { flood-color: var(--melt-line); }
 .melt-fill { flood-color: var(--melt-fill); }
-.melt { position: absolute; inset: 0; pointer-events: none; filter: url(#melt) drop-shadow(0 3px 4px rgb(0 0 0 / 0.14)); }
-.melt::before, .melt::after { content: ''; position: absolute; inset: 0; border-radius: 999px; background: #000; }
+/* Safari repaints only this box, not what the filter draws past it (border edge, shadow): the 1rem around the shapes keeps all of it
+   inside, or closing leaves lines behind. */
+.melt { position: absolute; inset: -1rem; pointer-events: none; filter: url(#melt) drop-shadow(0 3px 4px rgb(0 0 0 / 0.14)); }
+.melt::before, .melt::after { content: ''; position: absolute; inset: 1rem; border-radius: 999px; background: #000; }
 .melt::before { right: auto; width: var(--s); }
 .melt::after { transition: left var(--spring); }
-.search.open .melt::after { left: calc(var(--s) + var(--gap)); transition-delay: 90ms; }
+.search.open .melt::after { left: calc(1rem + var(--s) + var(--gap)); transition-delay: 90ms; }
 .search-btn {
   position: absolute; inset: 0 auto 0 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 0 calc((var(--s) - 1.125rem) / 2);
   border: 0; border-radius: 999px; background: none; color: var(--text); font: 500 var(--fs-13) / 1 var(--font-head); cursor: pointer;
@@ -583,15 +585,15 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 .search-input::placeholder { color: var(--faint); }
 .search-input::-webkit-search-cancel-button { display: none; }
 .search-close { display: none; }
+/* The same surface as the bar above it: its width, fill, border and shadow, and the pill's corner radius. */
 .search-pop {
-  position: absolute; top: calc(100% + var(--sp-1)); right: 0; z-index: 40;
-  width: min(34rem, calc(100vw - var(--gutter) * 2)); max-height: min(70vh, 34rem); overflow-y: auto;
-  background: var(--bg-2); border-radius: var(--radius); box-shadow: var(--shadow);
+  position: absolute; top: calc(100% + var(--sp-2)); left: 0; right: 0; z-index: 40; max-height: min(70vh, 34rem); overflow-y: auto;
+  background: var(--melt-fill); border: 1px solid var(--melt-line); border-radius: 1.25rem; box-shadow: 0 3px 8px rgb(0 0 0 / 0.14);
+  animation: bubble-in var(--t-fast) var(--ease) 160ms both;
 }
-.search-list { list-style: none; margin: 0; padding: var(--sp-1) 0; }
-.search-opt { display: grid; grid-template-columns: 1rem minmax(0, 1fr); column-gap: var(--sp-3); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-3); cursor: pointer; }
-.search-opt + .search-opt { border-top: 1px solid var(--line); }
-.search-opt[aria-selected='true'] { background: var(--bg-3); box-shadow: inset 2px 0 0 var(--ink); }
+.search-list { list-style: none; margin: 0; padding: var(--sp-2); }
+.search-opt { display: grid; grid-template-columns: 1rem minmax(0, 1fr); column-gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: 0.75rem; cursor: pointer; }
+.search-opt[aria-selected='true'] { background: var(--bg-3); }
 .search-opt > svg { grid-row: 1 / span 3; width: 1rem; height: 1rem; margin-top: 0.125rem; color: var(--muted); }
 .search-opt[aria-selected='true'] > svg { color: var(--ink-fg); }
 .search-opt .t { font-size: var(--fs-14); font-weight: 600; color: var(--text); }
@@ -600,13 +602,13 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 .search-pop mark { background: var(--ink-soft); color: var(--text); box-shadow: 0 0 0 1px var(--ink-soft); }
 .search-none { margin: 0; padding: var(--sp-3) var(--sp-4); font-size: var(--fs-13); color: var(--muted); }
 .search-ex { display: flex; flex-wrap: wrap; gap: var(--sp-1h); margin-top: var(--sp-2); }
-.search-ex .pill { cursor: pointer; background: none; font-size: var(--fs-12); }
+.search-ex .pill { cursor: pointer; background: var(--bg-3); border-color: var(--line-2); border-radius: 999px; padding: var(--sp-1) var(--sp-3); color: var(--text); font: 500 var(--fs-12) / 1.3 var(--font-head); }
 .search-ex .pill:hover { border-color: var(--ink); color: var(--text); }
 /* The tab or choice a search result opened. */
 .found { outline: 2px solid var(--ink); outline-offset: 3px; animation: found 2.4s var(--ease) forwards; }
 @keyframes found { 0%, 55% { outline-color: var(--ink); } 100% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .found { animation: none; } }
-@media (max-width: 1100px) { .search.open { flex-basis: 17rem; } }
+@media (max-width: 1100px) { .search.open { flex-basis: 20rem; } }
 @media (pointer: coarse) { .search { --s: 2.75rem; } }
 /* Narrow screens: just the circle, and it opens over the top bar (the ::before covers the bar's other buttons). */
 @media (max-width: 760px) {
@@ -615,7 +617,7 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
   .search.open { position: absolute; left: var(--gutter); right: var(--gutter); z-index: 41; }
   .search.open::before { content: ''; position: absolute; inset: calc((var(--s) - var(--bar-h)) / 2 + 1px) calc(var(--gutter) * -1); background: var(--bg); }
   .search.open .search-close { display: inline-grid; flex: none; margin-right: var(--sp-1); }
-  .search.open .search-pop { left: 0; right: 0; width: auto; max-height: calc(100vh - var(--bar-h) - var(--sp-4)); }
+  .search.open .search-pop { max-height: calc(100vh - var(--bar-h) - var(--sp-4)); }
 }
 
 .choice .seg button svg { width: 1rem; height: 1rem; flex: none; }
