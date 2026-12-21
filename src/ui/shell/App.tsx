@@ -213,16 +213,18 @@ function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) 
   const [open, setOpen] = useState(false);
   const [sets, setSets] = useState(false);
   const [seen, setSeen] = useState(readSeen);
-  const see = (id: string) => {
-    if (seen.includes(id)) return;
-    const next = [...seen, id];
-    setSeen(next);
-    try {
-      localStorage.setItem(SEEN, next.join(','));
-    } catch {
-      /* storage unavailable: the cue shows again next time */
-    }
-  };
+  // From the latest state, not this render's: two clicks before a re-render must not overwrite each other.
+  const see = (id: string) =>
+    setSeen((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try {
+        localStorage.setItem(SEEN, next.join(','));
+      } catch {
+        /* storage unavailable: the cue shows again next time */
+      }
+      return next;
+    });
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   // A layout effect, so the listeners are there before the next key: an Esc pressed at once must not reach the page's Esc (up a level).
