@@ -41,7 +41,7 @@ export const content: ModuleContent = {
     },
     {
       q: 'Is Nutanix Agentic AI a separate product we buy?',
-      a: 'It is a full-stack solution rather than one product: NAI plus NKP, AHV, Flow and Nutanix Unified Storage, integrated with NVIDIA AI Enterprise. Some parts are GA and some were early access, with the full solution targeted for the second half of 2026.',
+      a: 'It is a full-stack solution rather than one product: NAI plus NKP, AHV, Flow and Nutanix Unified Storage, integrated with NVIDIA AI Enterprise. Some parts are GA and some were early access. In April 2026 Nutanix said the full solution would be available in the second half of 2026; we have not seen a general availability announcement since, so confirm its availability with Nutanix.',
     },
   ],
   next: [

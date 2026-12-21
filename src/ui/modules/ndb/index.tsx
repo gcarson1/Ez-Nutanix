@@ -375,7 +375,7 @@ function Provisioning() {
       <PlayBar
         clock={clock}
         label="Provisioning animation"
-        extra={<Illus why="Durations are compressed. NDB 2.11 supports Oracle, SQL Server, PostgreSQL, EDB Postgres, MySQL, MariaDB and MongoDB; high-availability layouts differ by engine (for example SQL Server availability groups, PostgreSQL HA clusters, MongoDB replica sets) and are simplified here." />}
+        extra={<Illus why="Durations are compressed. NDB 2.12 supports Oracle, SQL Server, PostgreSQL, EDB Postgres, MySQL, MariaDB and MongoDB; high-availability layouts differ by engine (for example SQL Server availability groups, PostgreSQL HA clusters, MongoDB replica sets) and are simplified here." />}
       />
     </Show>
   );
