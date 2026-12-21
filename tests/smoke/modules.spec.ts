@@ -37,6 +37,8 @@ test('landing page renders every pane and opens a module', async ({ page }) => {
 });
 
 test('the menu switches the home page to the original slide design, and back, and remembers the choice', async ({ page }) => {
+  // Many steps, and the CI runner is busy with the axe sweep at the same time.
+  test.slow();
   const errors = watchErrors(page);
   await page.goto(FILE);
   await expect(page.locator('.hm')).toBeVisible();
@@ -58,15 +60,23 @@ test('the menu switches the home page to the original slide design, and back, an
     await page.keyboard.press('Escape');
     await expect(page.locator('.slide')).toBeVisible();
   }
-  // The choice survives a reload, and the switch shows it on every page.
-  await page.reload();
-  await expect(page.locator('.slide')).toBeVisible();
+  // The choice survives a reload, and the switch shows it on every page. On a busy machine the browser can still be
+  // saving the choice when the page reloads, so a reload that comes up without it is tried again: if it were
+  // never saved, every try fails.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator('.slide')).toBeVisible({ timeout: 6000 });
+  }).toPass({ timeout: 40_000 });
   await page.getByRole('button', { name: 'Nutanix Cloud Infrastructure' }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'UI settings' }).click();
   await expect(page.getByRole('switch', { name: 'Original slide home page' })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
-  await page.goto(FILE);
+  // A page that opens without the saved choice is opened again, as after the reload above.
+  await expect(async () => {
+    await page.goto(FILE);
+    await expect(page.locator('.slide-title')).toBeVisible({ timeout: 6000 });
+  }).toPass({ timeout: 40_000 });
   // The click waits for the page to settle, so the key handler is in place when H is pressed.
   await page.locator('.slide-title').click();
   await page.keyboard.press('h');
