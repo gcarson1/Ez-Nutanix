@@ -6,8 +6,9 @@ import { useEnum } from '../../../state/route';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, phaseAt } from '../../components/show';
+import { Camera, Caption, type Shot } from '../../components/camera';
+import { Snap, Stop, route, type Pt } from '../../components/trail';
 import { BONDS, BOND_ORDER, limits, uplinkFor, uplinkRole, type BondMode, type LinkFail, type Uplink, type UplinkRole } from '../../../engine/ahvnet';
-import './style.css';
 
 const SOURCES = ['VM 1', 'VM 2', 'VM 3', 'CVM'];
 const N = SOURCES.length;
@@ -38,7 +39,7 @@ const SW = { x: 696, w: 236, h: 64 };
 const VLAN = ['VLAN 10', 'VLAN 10', 'VLAN 20', 'untagged'];
 const FIRST_LEG = BX - (SRC.x + SRC.w);
 
-function route(src: number, u: Uplink): [number, number][] {
+function way(src: number, u: Uplink): Pt[] {
   const y = srcCY(src);
   const yu = nicCY(u);
   return [
@@ -51,29 +52,12 @@ function route(src: number, u: Uplink): [number, number][] {
   ];
 }
 
-function length(pts: [number, number][]): number {
-  return pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-}
-
-function along(pts: [number, number][], d: number): [number, number] {
-  for (let i = 1; i < pts.length; i++) {
-    const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    if (d <= seg || i === pts.length - 1) {
-      const f = seg ? Math.min(1, d / seg) : 0;
-      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
-    }
-    d -= seg;
-  }
-  return pts[pts.length - 1];
-}
-
 interface Pkt {
   key: string;
   src: number;
   /** When it leaves the VM or CVM. */
   e: number;
-  pts: [number, number][];
-  len: number;
+  way: ReturnType<typeof route>;
   /** Set when the packet was on NIC A's link as it failed. */
   lost: boolean;
 }
@@ -93,21 +77,20 @@ function plan(bond: BondMode, fail: LinkFail): Pkt[] {
         const at = (FAIL_AT - e) * SPEED;
         // still on its way into the virtual switch: it simply goes out the other link
         if (at < FIRST_LEG) u = uplinkFor(bond, i, flow, 'one');
-        else lost = at < length(route(i, 0));
+        else lost = at < route(way(i, 0)).len;
       }
-      const pts = route(i, u);
-      out.push({ key: `${i}:${k}`, src: i, e, pts, len: length(pts), lost });
+      out.push({ key: `${i}:${k}`, src: i, e, way: route(way(i, u)), lost });
     }
   return out;
 }
 
 /** Each packet is a small labeled block naming its source (N2-009): VM1, VM2, VM3 or CVM. */
 const PKT_LABEL = ['VM1', 'VM2', 'VM3', 'CVM'];
-function Mark({ kind, x, y, cls, opacity }: { kind: number; x: number; y: number; r?: number; cls: string; opacity?: number }) {
+function Mark({ kind, x, y, cls }: { kind: number; x: number; y: number; r?: number; cls: string }) {
   const w = 34;
   const h = 17;
   return (
-    <g class={`${cls}${kind === 3 ? ' cvm' : ''}`} opacity={opacity}>
+    <g class={`${cls}${kind === 3 ? ' cvm' : ''}`}>
       <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={3} />
       <text x={x} y={y + 4} text-anchor="middle" class="net-pkt-t">
         {PKT_LABEL[kind]}
@@ -118,7 +101,7 @@ function Mark({ kind, x, y, cls, opacity }: { kind: number; x: number; y: number
 
 const ROLE_WORD: Record<UplinkRole, string> = { active: 'active', standby: 'standby (backup)', carrying: 'in use', idle: 'idle', down: '✕ link down' };
 
-function HostDiagram({ bond, fail, t, pkts }: { bond: BondMode; fail: LinkFail; t: number; pkts: Pkt[] }) {
+function HostDiagram({ bond, fail, t, pkts, shots }: { bond: BondMode; fail: LinkFail; t: number; pkts: Pkt[]; shots: readonly Shot[] }) {
   const now: LinkFail = fail === 'one' && t >= FAIL_AT ? 'one' : 'none';
   const role = (u: Uplink) => uplinkRole(bond, u, now, N);
   return (
@@ -128,6 +111,7 @@ function HostDiagram({ bond, fail, t, pkts }: { bond: BondMode; fail: LinkFail; 
       role="img"
       aria-label={`One AHV host: VM 1 to 3 and the CVM send through the virtual switch and a ${BONDS[bond].short} bond of two links to switches A and B.${fail === 'one' ? ' Partway through, NIC A loses its link and all traffic moves to NIC B.' : ''}`}
     >
+     <Camera shots={shots} w={W} h={H}>
       {/* columns */}
       <rect x={COLS.host.x} y={12} width={COLS.host.w} height={356} class="frame" />
       <rect x={COLS.nic.x} y={12} width={COLS.nic.w} height={356} class="frame" />
@@ -156,13 +140,13 @@ function HostDiagram({ bond, fail, t, pkts }: { bond: BondMode; fail: LinkFail; 
         const cvm = name === 'CVM';
         return (
           <g key={name}>
-            <line x1={SRC.x + SRC.w} y1={srcCY(i)} x2={BR.x} y2={srcCY(i)} class="net-link" />
-            <rect x={SRC.x} y={srcY(i)} width={SRC.w} height={SRC.h} class={cvm ? 'cvm' : 'vm'} />
+            <line x1={SRC.x + SRC.w} y1={srcCY(i)} x2={BR.x} y2={srcCY(i)} class="wire" />
+            <rect x={SRC.x} y={srcY(i)} width={SRC.w} height={SRC.h} class={cvm ? 'cvm' : 'node-box'} />
             <Mark kind={i} x={SRC.x + 24} y={srcCY(i)} r={7} cls="net-pkt" />
-            <text x={SRC.x + 44} y={srcCY(i) - 2} class="d-title" style={cvm ? { fill: '#fff' } : undefined}>
+            <text x={SRC.x + 44} y={srcCY(i) - 2} class="d-title" style={cvm ? { fill: 'var(--part-cvm-text)' } : undefined}>
               {name}
             </text>
-            <text x={SRC.x + 44} y={srcCY(i) + 15} class="d-sub" style={cvm ? { fill: 'rgba(255,255,255,.9)' } : undefined}>
+            <text x={SRC.x + 44} y={srcCY(i) + 15} class="d-sub" style={cvm ? { fill: 'var(--part-cvm-text)', opacity: 0.9 } : undefined}>
               {cvm ? 'storage · ' : 'vNIC · '}
               {VLAN[i]}
             </text>
@@ -175,7 +159,7 @@ function HostDiagram({ bond, fail, t, pkts }: { bond: BondMode; fail: LinkFail; 
       </text>
 
       {/* bond, links and switches */}
-      <rect x={BOND.x} y={BOND.y} width={BOND.w} height={BOND.h} class="frame" />
+      <rect x={BOND.x} y={BOND.y} width={BOND.w} height={BOND.h} class="net-bond" />
       {bond === 'lacp' && (
         <g>
           <rect x={SW.x - 12} y={nicY(0) - 18} width={SW.w + 24} height={nicY(1) + NIC.h - nicY(0) + 36} class="net-lag" />
@@ -192,21 +176,22 @@ function HostDiagram({ bond, fail, t, pkts }: { bond: BondMode; fail: LinkFail; 
         const letter = u === 0 ? 'A' : 'B';
         return (
           <g key={u}>
-            <line x1={BR.x + BR.w} y1={y} x2={NIC.x} y2={y} class="net-link" />
-            <line x1={NIC.x + NIC.w} y1={y} x2={SW.x} y2={y} class={`net-wire ${down ? 'down' : busy ? 'on' : 'wait'}`} />
+            <line x1={BR.x + BR.w} y1={y} x2={NIC.x} y2={y} class="wire" />
+            <line x1={NIC.x + NIC.w} y1={y} x2={SW.x} y2={y} class={`wire${down ? ' bad' : busy ? ' net-busy' : ''}`} />
+            {down && <Stop x={(NIC.x + NIC.w + SW.x) / 2} y={y} />}
             {down && (
               <text x={(NIC.x + NIC.w + SW.x) / 2} y={y - 12} text-anchor="middle" class="d-label bad-fill halo" style={{ fontWeight: 600 }}>
                 ✕ link lost
               </text>
             )}
-            <rect x={NIC.x} y={nicY(u)} width={NIC.w} height={NIC.h} class={down ? 'node-box down' : 'bg2'} stroke={down ? undefined : 'var(--line-2)'} />
+            <rect x={NIC.x} y={nicY(u)} width={NIC.w} height={NIC.h} class={`node-box${down ? ' down' : ''}`} />
             <text x={NIC.x + NIC.w / 2} y={nicY(u) + 19} text-anchor="middle" class="d-label" style={{ fontWeight: 600 }}>
               NIC {letter} · 10 Gb/s
             </text>
             <text x={NIC.x + NIC.w / 2} y={nicY(u) + 55} text-anchor="middle" class={`d-sub ${down ? 'bad-fill' : busy ? 'ok-text-fill' : 'muted'}`} style={{ fontWeight: 600 }}>
               {ROLE_WORD[r]}
             </text>
-            <rect x={SW.x} y={y - SW.h / 2} width={SW.w} height={SW.h} class="bg3" stroke="var(--line-2)" />
+            <rect x={SW.x} y={y - SW.h / 2} width={SW.w} height={SW.h} class="node-box" />
             <text x={SW.x + SW.w / 2} y={y - 4} text-anchor="middle" class="d-title">
               Switch {letter}
             </text>
@@ -219,22 +204,31 @@ function HostDiagram({ bond, fail, t, pkts }: { bond: BondMode; fail: LinkFail; 
 
       {/* packets */}
       {pkts.map((p) => {
-        if (p.lost) {
-          if (t < FAIL_AT) {
-            const d = (t - p.e) * SPEED;
-            if (d < 0) return null;
-            const [x, y] = along(p.pts, d);
-            return <Mark key={p.key} kind={p.src} x={x} y={y} r={7} cls="net-pkt" />;
-          }
-          if (t > FAIL_AT + LOST_FOR) return null;
-          const [x, y] = along(p.pts, (FAIL_AT - p.e) * SPEED);
-          return <Mark key={p.key} kind={p.src} x={x} y={y} r={7} cls="net-pkt lost" opacity={1 - (t - FAIL_AT) / LOST_FOR} />;
-        }
+        if (p.lost && t >= FAIL_AT) return null;
         const d = (t - p.e) * SPEED;
-        if (d < 0 || d > p.len) return null;
-        const [x, y] = along(p.pts, d);
-        return <Mark key={p.key} kind={p.src} x={x} y={y} r={7} cls="net-pkt" />;
+        if (d <= 0 || d > p.way.len) return null;
+        return (
+          <g key={p.key} class={`tr ${p.src === 3 ? 'ink' : 'flow'}`}>
+            <path class="tr-line net-tail" stroke-width={6} d={p.way.cut(Math.max(0, d - 46), d)} />
+          </g>
+        );
       })}
+      {pkts.map((p) => {
+        const gone = p.lost && t >= FAIL_AT;
+        if (gone && t > FAIL_AT + LOST_FOR) return null;
+        const d = ((gone ? FAIL_AT : t) - p.e) * SPEED;
+        if (d < 0 || d > p.way.len) return null;
+        const [x, y] = p.way.at(d);
+        // a lost packet cracks where it was when the link failed
+        return (
+          <g key={p.key} opacity={gone ? 1 - (t - FAIL_AT) / LOST_FOR : undefined}>
+            <Snap x={x - 17} y={y - 8.5} w={34} h={17} age={gone ? t - FAIL_AT : 0}>
+              <Mark kind={p.src} x={x} y={y} r={7} cls={`net-pkt${gone ? ' lost' : ''}`} />
+            </Snap>
+          </g>
+        );
+      })}
+     </Camera>
     </svg>
   );
 }
@@ -251,14 +245,10 @@ const MOVED: Record<BondMode, string> = {
   lacp: 'Every connection now uses NIC B. Everything keeps working, with half the bandwidth until the link is back.',
 };
 
-export default function Network() {
-  const [bond, setBond] = useEnum<BondMode>('bond', 'ab', BOND_ORDER);
-  const [fail, setFail] = useEnum<LinkFail>('lf', 'none', ['none', 'one']);
-  const pkts = useMemo(() => plan(bond, fail), [bond, fail]);
-  // Both views are a walk-through. With no failure: send, pick a link, arrive. With a failure:
-  // traffic flows, a link fails, traffic moves.
-  const captions: { tone: Tone | 'ink'; k: string; text: string }[] =
-    fail === 'none'
+// Both views are a walk-through. With no failure: send, pick a link, arrive. With a failure:
+// traffic flows, a link fails, traffic moves.
+export function captionsFor(bond: BondMode, fail: LinkFail): { tone: Tone | 'ink'; k: string; text: string }[] {
+  return     fail === 'none'
       ? [
           { tone: 'ink', k: 'VMs and the CVM send', text: 'Each VM sends ordinary frames from its vNIC. The VLAN is a setting on the vNIC; the CVM is untagged. All of it enters bridge br0.' },
           { tone: 'ink', ...STEADY[bond] },
@@ -269,7 +259,40 @@ export default function Network() {
           { tone: 'bad', k: 'NIC A loses its link', text: 'NIC A loses its link to switch A. The few packets on it are lost and sent again, and the bond stops using NIC A at once.' },
           { tone: 'ok', k: 'Traffic moves to NIC B', text: MOVED[bond] },
         ];
-  const starts = fail === 'none' ? [0, 2.4, 4.8] : [0, FAIL_AT, MOVED_AT];
+}
+export const startsFor = (fail: LinkFail) => (fail === 'none' ? [0, 2.4, 4.8] : [0, FAIL_AT, MOVED_AT]);
+
+/** The camera follows the traffic: from the VMs into the bridge, through the bond, out to the switches. */
+export function shotsFor(fail: LinkFail): Shot[] {
+  const senders = { x: 0, y: 50, w: BR.x + BR.w + 12, h: 300 };
+  const uplinks = { x: BR.x, y: 50, w: NIC.x + NIC.w + 12 - BR.x, h: 300 };
+  const side = (u: Uplink) => ({ x: NIC.x - 16, y: nicY(u) - 24, w: SW.x + SW.w + 12 - NIC.x + 16, h: NIC.h + 48 });
+  if (fail === 'none')
+    return [
+      { at: 0 },
+      { at: 1.1, box: senders },
+      { at: 2.4, box: uplinks },
+      { at: 4.8, box: uplinks, say: 'Bond br0-up tags each frame with its VLAN,' },
+      { at: 5.5, box: { x: NIC.x - 16, y: 12, w: W - NIC.x + 16, h: 356 }, say: 'and the trunk ports on the switches carry it on.' },
+      { at: 6.4 },
+    ];
+  return [
+    { at: 0 },
+    { at: 1.5, box: uplinks },
+    { at: FAIL_AT, box: side(0), say: 'NIC A loses its link to switch A.' },
+    { at: FAIL_AT + 0.6, box: uplinks, say: 'and the bond stops using NIC A at once.' },
+    { at: MOVED_AT, box: side(1) },
+    { at: MOVED_AT + 2 },
+  ];
+}
+
+export default function Network() {
+  const [bond, setBond] = useEnum<BondMode>('bond', 'ab', BOND_ORDER);
+  const [fail, setFail] = useEnum<LinkFail>('lf', 'none', ['none', 'one']);
+  const pkts = useMemo(() => plan(bond, fail), [bond, fail]);
+  const captions = captionsFor(bond, fail);
+  const starts = startsFor(fail);
+  const shots = useMemo(() => shotsFor(fail), [fail]);
   const steps = paced(starts, captions.map((c) => [c.k, c.text]));
   const clock = useClock({ rate: 1, duration: DURATION[fail], hold: fail === 'none' ? 0 : undefined, keys: true, poster: fail === 'one' ? MOVED_AT + 3 : DURATION[fail] - 0.5, steps });
   useRestartOn(clock, [bond, fail]);
@@ -306,7 +329,7 @@ export default function Network() {
       foot={
         <>
           <Follow tone={caption.tone} k={caption.k}>
-            <p>{caption.text}</p>
+            <Caption text={caption.text} shots={shots} t={t} />
           </Follow>
           <Kpis
             items={[
@@ -320,15 +343,15 @@ export default function Network() {
       }
     >
       <div class="diagram-scroll">
-        <HostDiagram bond={bond} fail={fail} t={t} pkts={pkts} />
+        <HostDiagram bond={bond} fail={fail} t={t} pkts={pkts} shots={shots} />
       </div>
       <Legend
         items={[
           { color: 'var(--flow)', label: 'Packet, labeled with its VM or the CVM' },
           { color: 'var(--s2)', label: 'Link in use' },
-          ...(bond === 'ab' ? [{ color: 'var(--line-2)', dashed: true, label: 'Link waiting as the backup' }] : []),
-          ...(bond === 'lacp' ? [{ color: 'var(--ink)', dashed: true, label: 'Link group (LAG) on the switches' }] : []),
-          ...(fail === 'one' ? [{ color: 'var(--bad)', dashed: true, label: 'Failed link and the packets lost on it' }] : []),
+          ...(bond === 'ab' ? [{ color: 'var(--line-2)', label: 'Link waiting as the backup' }] : []),
+          ...(bond === 'lacp' ? [{ color: 'var(--flow-bg)', label: 'Link group (LAG) on the switches' }] : []),
+          ...(fail === 'one' ? [{ color: 'var(--bad)', label: 'Failed link and the packets lost on it' }] : []),
         ]}
       />
       <PlayBar

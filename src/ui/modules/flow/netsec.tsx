@@ -7,10 +7,11 @@ import { evaluate, setQuarantine, type FlowVm, type Packet, type Policies, type 
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, ease, phaseAt, prog } from '../../components/show';
+import { Capsule, Trail, Wall, bounced, route, type Pt } from '../../components/trail';
 
 type Mode = 'off' | 'monitor' | 'enforce';
-type Pt = { x: number; y: number };
-type Curve = [Pt, Pt, Pt];
+type XY = { x: number; y: number };
+type Path = readonly Pt[];
 
 const prod = (tier: string) => ({ AppType: 'HR', AppTier: tier, Environment: 'Production' });
 const VMS: FlowVm[] = [
@@ -34,42 +35,27 @@ const BOX: Record<string, { x: number; y: number; w: number }> = {
   db: { x: 724, y: 130, w: VM_W },
   dev: { x: 470, y: 316, w: VM_W },
 };
-const left = (id: string): Pt => ({ x: BOX[id].x, y: BOX[id].y + VM_H / 2 });
-const right = (id: string, dy = 0): Pt => ({ x: BOX[id].x + BOX[id].w, y: BOX[id].y + VM_H / 2 + dy });
-const straight = (a: Pt, b: Pt): Curve => [a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b];
-
-function at(c: Curve, s: number): Pt {
-  const u = 1 - s;
-  return { x: u * u * c[0].x + 2 * u * s * c[1].x + s * s * c[2].x, y: u * u * c[0].y + 2 * u * s * c[1].y + s * s * c[2].y };
-}
-/** Curve position `d` units in from its start (or from its end): where a policy stops a packet. */
-function inset(c: Curve, d: number, fromEnd: boolean): number {
-  const end = fromEnd ? c[2] : c[0];
-  for (let i = 1; i <= 80; i++) {
-    const s = fromEnd ? 1 - i / 80 : i / 80;
-    const p = at(c, s);
-    if (Math.hypot(p.x - end.x, p.y - end.y) >= d) return s;
-  }
-  return fromEnd ? 0 : 1;
-}
-const pathD = (c: Curve) => `M${c[0].x} ${c[0].y} Q${c[1].x} ${c[1].y} ${c[2].x} ${c[2].y}`;
+const left = (id: string): Pt => [BOX[id].x, BOX[id].y + VM_H / 2];
+const right = (id: string, dy = 0): Pt => [BOX[id].x + BOX[id].w, BOX[id].y + VM_H / 2 + dy];
+/** Across, up or down halfway, and across again. */
+const elbow = (a: Pt, b: Pt): Path => [a, [(a[0] + b[0]) / 2, a[1]], [(a[0] + b[0]) / 2, b[1]], b];
 
 interface Lane extends Packet {
   id: string;
-  c: Curve;
+  c: Path;
 }
 
 /** The app's own traffic: the only paths the policy allows. */
 const APP_LANES: (Lane & { off: number })[] = [
-  { id: 'u1', src: 'external', dst: 'web1', port: 443, off: 0, c: straight(right('external'), left('web1')) },
-  { id: 'u2', src: 'external', dst: 'web2', port: 443, off: 1, c: straight(right('external'), left('web2')) },
-  { id: 'wa1', src: 'web1', dst: 'app', port: 8080, off: 0.6, c: straight(right('web1'), left('app')) },
-  { id: 'wa2', src: 'web2', dst: 'app', port: 8080, off: 1.6, c: straight(right('web2'), left('app')) },
-  { id: 'ad', src: 'app', dst: 'db', port: 5432, off: 1.2, c: straight(right('app'), left('db')) },
+  { id: 'u1', src: 'external', dst: 'web1', port: 443, off: 0, c: elbow(right('external'), left('web1')) },
+  { id: 'u2', src: 'external', dst: 'web2', port: 443, off: 1, c: elbow(right('external'), left('web2')) },
+  { id: 'wa1', src: 'web1', dst: 'app', port: 8080, off: 0.6, c: elbow(right('web1'), left('app')) },
+  { id: 'wa2', src: 'web2', dst: 'app', port: 8080, off: 1.6, c: elbow(right('web2'), left('app')) },
+  { id: 'ad', src: 'app', dst: 'db', port: 5432, off: 1.2, c: elbow(right('app'), left('db')) },
 ];
 
 /** Unwanted connections, tried one per phase. Labels sit next to where the packet ends up. */
-const TRIES: (Lane & { what: string; word: string; lblStart: Pt; lblEnd: Pt; lblLeft?: boolean })[] = [
+const TRIES: (Lane & { what: string; word: string; lblStart: XY; lblEnd: XY; lblLeft?: boolean })[] = [
   {
     id: 'x1',
     src: 'web2',
@@ -77,8 +63,8 @@ const TRIES: (Lane & { what: string; word: string; lblStart: Pt; lblEnd: Pt; lbl
     port: 5432,
     word: 'Web-2 to database',
     what: 'Web-2 tries to reach the database directly, skipping the app tier.',
-    c: [right('web2', 14), { x: 620, y: 300 }, { x: 822, y: 186 }],
-    lblStart: { x: 420, y: 230 },
+    c: [right('web2', 14), [822, 236], [822, 186]],
+    lblStart: { x: 420, y: 224 },
     lblEnd: { x: 838, y: 214 },
   },
   {
@@ -88,7 +74,7 @@ const TRIES: (Lane & { what: string; word: string; lblStart: Pt; lblEnd: Pt; lbl
     port: 22,
     word: 'Web-2 to Web-1',
     what: 'Web-2 tries to open a remote shell on Web-1, though web servers never need to talk to each other.',
-    c: straight({ x: 330, y: 194 }, { x: 330, y: 122 }),
+    c: [[330, 194], [330, 122]],
     lblStart: { x: 314, y: 186 },
     lblEnd: { x: 314, y: 158 },
     lblLeft: true,
@@ -100,7 +86,7 @@ const TRIES: (Lane & { what: string; word: string; lblStart: Pt; lblEnd: Pt; lbl
     port: 5432,
     word: 'Dev to database',
     what: 'A Dev VM tries to reach the production database.',
-    c: [right('dev'), { x: 800, y: 340 }, { x: 822, y: 186 }],
+    c: [right('dev'), [822, 344], [822, 186]],
     lblStart: { x: 674, y: 380 },
     lblEnd: { x: 838, y: 214 },
   },
@@ -113,6 +99,7 @@ const APP_FLIGHT = 1.1;
 const TRY_FLIGHT = 1.3;
 const TRY_AT = [0.3, 2];
 const STOP_GAP = 14;
+const LEAVE_GAP = 40; // stopped as it leaves: room for the line to bounce back
 
 function policies(mode: Mode, quarantined: boolean): Policies {
   const q = { vms: {}, forensicFrom: { AppType: 'Forensics' } };
@@ -160,7 +147,7 @@ function outcome(v: Verdict, dst: string): { tone: Tone; k: string; text: string
 
 interface Shot {
   key: string;
-  c: Curve;
+  c: Path;
   t0: number;
   flight: number;
   until: number;
@@ -179,15 +166,16 @@ function useShots(pol: Policies) {
     const verdicts = TRIES.map((x) => evaluate(x, VMS, pol));
     TRIES.forEach((x, i) => {
       const p0 = PHASE * (i + 1);
-      for (const a of TRY_AT) shots.push({ key: `${x.id}${a}`, c: x.c, t0: p0 + a, flight: TRY_FLIGHT, until: p0 + PHASE, v: verdicts[i], src: x.src, unwanted: true });
+      TRY_AT.forEach((a, k) => shots.push({ key: `${x.id}${a}`, c: x.c, t0: p0 + a, flight: TRY_FLIGHT, until: p0 + (TRY_AT[k + 1] ?? PHASE), v: verdicts[i], src: x.src, unwanted: true }));
     });
     return { shots, verdicts };
   }, [pol]);
 }
 
 /** How far along its path a packet gets (1 = all the way), and how long it takes to get there. */
-function reach(c: Curve, v: Verdict, src: string, flight: number) {
-  const stopAt = v.allowed ? 1 : inset(c, STOP_GAP, v.atVm !== src);
+function reach(c: Path, v: Verdict, src: string, flight: number) {
+  const { len } = route(c);
+  const stopAt = v.allowed ? 1 : (v.atVm === src ? Math.min(LEAVE_GAP, len / 2) : len - STOP_GAP) / len;
   return { stopAt, dur: flight * Math.max(0.2, stopAt) };
 }
 
@@ -197,19 +185,15 @@ function Packets({ shots, t }: { shots: Shot[]; t: number }) {
       {shots.map((s) => {
         if (t < s.t0 || t >= s.until) return null;
         const { stopAt, dur } = reach(s.c, s.v, s.src, s.flight);
-        const p = at(s.c, ease(prog(t, s.t0, s.t0 + dur)) * stopAt);
+        const g = route(s.c);
+        const p = ease(prog(t, s.t0, s.t0 + dur));
         const arrived = t >= s.t0 + dur;
-        const fade = s.unwanted ? 1 : 1 - prog(t, s.until - 0.4, s.until);
+        const [x, y] = g.at(g.len * stopAt);
+        const went = s.v.allowed ? s.c : ([s.c[0], ...(s.v.atVm === s.src ? [] : s.c.slice(1, -1)), [x, y]] as Path);
         return (
-          <g key={s.key} style={{ opacity: fade }}>
-            <circle cx={p.x} cy={p.y} r={6} class={`fl-dot ${s.unwanted ? 'bad' : 'app'}`} />
-            {arrived && !s.v.allowed && (
-              <g class="fl-stop">
-                <circle cx={p.x} cy={p.y} r={s.unwanted ? 11 : 8} />
-                <path d={`M${p.x - 4} ${p.y - 4} L${p.x + 4} ${p.y + 4} M${p.x + 4} ${p.y - 4} L${p.x - 4} ${p.y + 4}`} />
-              </g>
-            )}
-            {arrived && s.unwanted && s.v.wouldDrop && <circle class="fl-logged" cx={p.x} cy={p.y} r={11} />}
+          <g key={s.key} style={{ opacity: 1 - prog(t, s.until - 0.4, s.until) }}>
+            {s.unwanted ? <Trail path={went} p={arrived && !s.v.allowed ? bounced(went, t - s.t0 - dur) : Math.max(1e-3, p)} tone={arrived && s.v.wouldDrop ? 'warn' : 'bad'} head={!arrived} /> : <Capsule path={went} f={p} />}
+            {!s.v.allowed && <Wall path={went} />}
           </g>
         );
       })}
@@ -434,13 +418,12 @@ export function NetSec() {
           )}
 
           {APP_LANES.map((l) => (
-            <path key={l.id} d={pathD(l.c)} class="fl-lane" />
+            <path key={l.id} d={`M${l.c.join('L')}`} class="wire" />
           ))}
-          {tryNow && <path d={pathD(tryNow.c)} class="fl-try" />}
+          <Packets shots={shots} t={t} />
           {VMS.map((v) => (
             <VmBox key={v.id} id={v.id} mode={mode} quar={quar && v.id === 'web2'} />
           ))}
-          <Packets shots={shots} t={t} />
           {lbl && (
             <text x={lbl.at.x} y={lbl.at.y} text-anchor={lbl.end ? 'end' : 'start'} class={`fl-out d-label halo ${lbl.cls}`}>
               {lbl.text}
@@ -452,10 +435,10 @@ export function NetSec() {
         items={[
           { color: 'var(--flow)', label: 'App traffic' },
           { color: 'var(--bad)', label: 'Unwanted traffic' },
-          ...(shots.some((s) => !s.v.allowed) ? [{ color: 'var(--ok)', label: 'Stopped by a policy' }] : []),
-          ...(verdicts.some((v) => v.allowed && v.wouldDrop) ? [{ color: 'var(--warn)', label: 'Logged, but let through (Monitor)', dashed: true }] : []),
-          ...(mode === 'off' ? [] : [{ color: mode === 'monitor' ? 'var(--warn)' : 'var(--ink)', label: 'Shield: a policy is checked at this VM', dashed: mode === 'monitor' }]),
-          ...(quar ? [{ color: 'var(--bad)', label: 'Outline: quarantined VM' }] : []),
+          ...(shots.some((s) => !s.v.allowed) ? [{ color: 'var(--ink)', label: 'Wall: a policy stops it here' }] : []),
+          ...(verdicts.some((v) => v.allowed && v.wouldDrop) ? [{ color: 'var(--warn)', label: 'Logged, but let through (Monitor)' }] : []),
+          ...(mode === 'off' ? [] : [{ color: mode === 'monitor' ? 'var(--warn)' : 'var(--ink)', label: 'Shield: a policy is checked at this VM' }]),
+          ...(quar ? [{ color: 'var(--bad)', label: 'Quarantined VM' }] : []),
         ]}
       />
       <PlayBar

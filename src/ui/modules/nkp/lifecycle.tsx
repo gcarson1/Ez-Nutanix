@@ -6,7 +6,8 @@ import type { ComponentChildren } from 'preact';
 import { SCALE as SC, scaleState } from '../../../engine/nkp-scenes';
 import { buildHash, navigate, useEnum } from '../../../state/route';
 import { Choice, prog } from '../../components/show';
-import { Story, W, fly, pts, type Pt, type StoryStep } from '../ai/kit';
+import { Fly } from '../../components/trail';
+import { Story, W, pts, type Pt, type StoryStep } from '../ai/kit';
 import { ControlPlane, Row, WK, Worker, type WorkerState } from './parts';
 import { AirgapScene, UpgradeScene } from './upgrade';
 
@@ -94,7 +95,6 @@ function CreateScene({ top }: { top: ComponentChildren }) {
       }}
     >
       {(t, phase) => {
-        const spec = fly(t, 5.4, 6.2, CR_IN);
         const made = (at: number) => prog(t, at, at + 0.6);
         const ready = t >= CR_READY;
         let cx = 16;
@@ -118,6 +118,13 @@ function CreateScene({ top }: { top: ComponentChildren }) {
               the result you want, not the steps
             </text>
             <polyline points={pts(CR_IN)} class="ai-wire" />
+            <polyline points={pts(CR_OUT)} class="ai-wire" />
+            <Fly t={t} a={5.4} b={6.2} path={CR_IN} />
+            {[0, 1, 2]
+              .flatMap((i) => [cpAt(i), wkAt(i)])
+              .map((at) => (
+                <Fly key={at} t={t} a={at - 0.5} b={at} end={at + 0.1} path={CR_OUT} />
+              ))}
             <rect class="ai-ep" x={290} y={28} width={250} height={178} rx={8} />
             <text class="ai-site-t" x={304} y={50}>
               NKP management cluster
@@ -128,7 +135,6 @@ function CreateScene({ top }: { top: ComponentChildren }) {
             <Row x={304} y={100} label="Reads the definition" on={t >= 6.2} />
             <Row x={304} y={126} label="Creates the machines" on={t >= cpAt(0) && !ready} />
             <Row x={304} y={152} label="Keeps them as declared" on={ready} tone="ok" />
-            <polyline points={pts(CR_OUT)} class="ai-wire" />
             <rect class={`nk-isl${ready ? ' ok' : ''}`} x={590} y={28} width={354} height={250} rx={6} />
             <text class="d-label" x={604} y={50} style={{ fontWeight: 600 }}>
               retail-prod
@@ -180,13 +186,6 @@ function CreateScene({ top }: { top: ComponentChildren }) {
                 })}
               </g>
             )}
-            {spec && <circle cx={spec[0]} cy={spec[1]} r={6} class="ai-req" />}
-            {[0, 1, 2]
-              .flatMap((i) => [cpAt(i), wkAt(i)])
-              .map((at, k) => {
-                const p = fly(t, at - 0.5, at, CR_OUT);
-                return p && <circle key={k} cx={p[0]} cy={p[1]} r={6} class="ai-req" />;
-              })}
           </svg>
         );
       }}
@@ -202,6 +201,8 @@ interface Wk {
   lost?: number;
   opacity?: number;
   status?: string;
+  /** Seconds since it failed. */
+  age?: number;
 }
 const wkX = (i: number) => 250 + i * (WK.w + 16);
 
@@ -253,7 +254,7 @@ function ClusterView({
       </text>
       {workers.map((w, i) =>
         w ? (
-          <Worker key={w.name} x={wkX(i)} y={100} name={w.name} state={w.state} pods={w.pods} lost={w.lost} opacity={w.opacity} status={w.status} />
+          <Worker key={w.name} x={wkX(i)} y={100} name={w.name} state={w.state} pods={w.pods} lost={w.lost} opacity={w.opacity} status={w.status} age={w.age} />
         ) : (
           <rect key={i} class="nk-slot" x={wkX(i)} y={100} width={WK.w} height={WK.h} rx={5} />
         ),
@@ -373,6 +374,7 @@ function HealScene({ top }: { top: ComponentChildren }) {
                 pods: failed ? 0 : 3,
                 lost: failed && phase === 1 ? 3 : 0,
                 opacity: 1 - prog(t, HL.remove, HL.remove + 0.5),
+                age: t - HL.fail,
                 status: failed && phase >= 2 ? '✕ failed' : undefined,
               }
             : null;

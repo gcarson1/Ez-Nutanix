@@ -15,7 +15,8 @@ npm install
 npm run dev        # local dev server with hot reload
 npm test           # engine and content unit tests (Vitest)
 npm run build      # typecheck, build dist/index.html (SE) and dist-customer/index.html (customer), check both
-npm run smoke      # Playwright smoke tests against the built file (run build first)
+npm run smoke      # Playwright smoke tests against the built file (run build first), in the new animation look
+npm run smoke:legacy  # the same tests in the legacy animation look
 npm run typecheck  # tsc --noEmit on its own
 ```
 
@@ -50,6 +51,7 @@ Many modules have tabs for their parts. Kubernetes Platform and Enterprise AI op
 | Left / Right | Scrub the animation a step at a time (a fortieth of the loop); with Shift, jump to the previous or next caption |
 | < / > | Slower or faster playback |
 | T | Light or dark theme (light by default, remembered in this browser) |
+| N | New or legacy animations (legacy by default, remembered in this browser) |
 | Page Up / Page Down | Previous or next module while a deck is on (what presenter clickers send) |
 | F | Full screen stage: the top bar folds into two round buttons (exit and menu), the footer goes and the picture takes the height; it fits 1280x720 without scrolling |
 | H | Home page only: switch between the card stack and the original slide design (also a switch under UI settings in the top right menu) |
@@ -60,7 +62,7 @@ Tips:
 - Start with **Take the tour** (the round compass button, bottom right) on the home page. It walks the panes bottom-up: infrastructure, then services, then Nutanix Central.
 - Search matches keywords ("balance tcp", "metro", "erasure coding"), forgives typos, and knows older names (Calm, Beam) and acronyms (DR, NKP, VPC). It opens the module, or the exact tab or choice inside it, with that option outlined.
 - Animations start on their own and loop. A step whose caption needs more time plays slower, at least 0.3 seconds per word. Drag the scrub bar to pause on a moment; press Play (or Space) to carry on.
-- The round back button at the top right goes up a level (Esc does the same). The menu button next to it drops notes, glossary and shortcuts as round bubbles. The last, **UI settings** (gear), opens three on/off switches: original slide home page, full screen and dark theme.
+- The round back button at the top right goes up a level (Esc does the same). The menu button next to it drops notes, glossary and shortcuts as round bubbles. The last, **UI settings** (gear), opens four on/off switches: original slide home page, full screen, dark theme and new animations (off is the legacy look of the animations, until the new one is settled).
 - The **1x** button next to Play sets the playback speed for every animation, from 0.25x to 2x.
 - Click a step in the list to jump to it.
 - The **download** button in a module's header prints a report, or saves the animation as a GIF (one loop, at the current speed) to drop into a slide deck or share. Set the speed first to make a shorter GIF.
@@ -113,6 +115,8 @@ src/
   ui/modules/    one folder per module (content.ts + index.tsx, plus tab files where a module has them)
   ui/components/ shared controls, the simulation clock, logos, icons
   styles/        tokens, base, app layer
+  looks/         the New / legacy animation switch and the two looks' stylesheets
+  legacy/        the animations as they were before the restyle (frozen copy; delete when the new look has settled)
   config.json    title, credits, disclaimer, facts-checked date
 tests/engine/    engine invariants and content checks (Vitest)
 tests/smoke/     open the built file from disk, walk the modules, tour and search, and scan every page in both themes with axe-core (Playwright)

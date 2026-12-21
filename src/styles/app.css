@@ -322,6 +322,12 @@ body:has(.tour-btn) .foot-bar .in { padding-right: calc(var(--gutter) + 4.5rem);
 .subtile svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--ink-fg); }
 
 /* ── diagrams (SVG) ───────────────────────────────────────────────── */
+/* Inside a picture the structural color is ink, not the brand purple, so color is left for what moves and what is wrong (decision 79). */
+.diagram, .legend {
+  --ink: var(--part-ink); --ink-text: var(--part-ink-text); --ink-fg: var(--text); --accent: var(--part-ink);
+  --ink-soft: color-mix(in srgb, var(--part-ink) 9%, var(--card)); --ink-line: color-mix(in srgb, var(--part-ink) 35%, var(--card));
+  --sel: var(--ink-soft); --bad-bg: color-mix(in srgb, var(--bad-part) 50%, var(--card));
+}
 .diagram { width: 100%; height: auto; display: block; font-family: var(--font); }
 .diagram text { fill: var(--text); font-family: var(--font); }
 .diagram .mono, .diagram text.mono { font-family: var(--mono); }
@@ -334,21 +340,22 @@ body:has(.tour-btn) .foot-bar .in { padding-right: calc(var(--gutter) + 4.5rem);
 .diagram .muted { fill: var(--muted); }
 .diagram .faint { fill: var(--faint); }
 .diagram .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
-.diagram .frame { fill: none; stroke: var(--line-2); stroke-width: 1; }
-.diagram .frame-dash { fill: none; stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 4 4; }
+.diagram .frame, .diagram .frame-dash { fill: var(--zone); }
 .diagram .ink-fill { fill: var(--ink); }
 .diagram .ink-soft { fill: var(--ink-soft); }
-.diagram .ink-stroke { stroke: var(--ink); fill: none; }
-.diagram .bg2 { fill: var(--bg-2); }
-.diagram .bg3 { fill: var(--bg-3); }
+.diagram .bg2 { fill: var(--card); }
+.diagram .bg3 { fill: var(--zone); }
 .diagram .line { stroke: var(--line-2); }
 .diagram .ok-fill { fill: var(--ok); } .diagram .warn-fill { fill: var(--warn); } .diagram .bad-fill { fill: var(--bad); } .diagram .flow-fill { fill: var(--flow); }
 .diagram .ok-stroke { stroke: var(--ok); } .diagram .warn-stroke { stroke: var(--warn); } .diagram .bad-stroke { stroke: var(--bad); } .diagram .flow-stroke { stroke: var(--flow); }
 .diagram [role='button'] { cursor: pointer; }
 .diagram [role='button']:focus-visible { outline: none; }
 .diagram [role='button']:focus-visible > .hit { stroke: var(--text); stroke-width: 2.5; }
-.diagram-scroll { overflow-x: auto; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg-2); padding: var(--sp-2); }
+.diagram-scroll { overflow-x: auto; border: 1px solid transparent; border-radius: 0.75rem; background: var(--ground); padding: var(--sp-2); }
 .diagram-scroll > .diagram { background-position: center; }
+
+/* the camera (camera.tsx): what is outside the shot fades into the stage */
+.cam-veil { fill: var(--ground); }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-12); color: var(--muted); margin-top: var(--sp-3); }
 .legend .sw { display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: var(--sp-1h); vertical-align: -0.1rem; }
@@ -393,34 +400,33 @@ body:has(.tour-btn) .foot-bar .in { padding-right: calc(var(--gutter) + 4.5rem);
 /* toast lives in base.css */
 
 /* ── node visuals (cluster lab etc.) ───────────────────────────────── */
-.diagram .node-box { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; rx: 6px; }
+.diagram .node-box { fill: var(--card); rx: 6px; }
 .diagram .vm, .diagram .cvm, .diagram .disk { rx: 4px; }
 /* one radius for every box drawn in a diagram (N2-006): 6 px boxes, 4 px small parts */
 .diagram rect[class*='box'], .diagram rect[class*='card'], .diagram rect.frame, .diagram rect.frame-dash { rx: 6px; }
-.diagram .node-box.down { fill: var(--bad-bg); stroke: var(--bad); }
-.diagram .node-box.warn { fill: var(--warn-bg); stroke: var(--warn); }
+.diagram .node-box.down { fill: var(--bad-bg); stroke: none; }
+.diagram .node-box.warn { fill: var(--warn-bg); stroke: none; }
 .diagram .node-box.removed { opacity: 0.25; }
-.diagram .node-box.sel { stroke: var(--ink); stroke-width: 2; }
+.diagram .node-box.sel { fill: var(--ink); }
 .diagram .block-box { fill: none; stroke: var(--line-2); }
 .diagram .rack-box { fill: none; stroke: var(--s3); stroke-width: 1; }
 .diagram .cvm { fill: var(--part-cvm); }
+.diagram text.on-cvm { fill: var(--part-cvm-text); }
 .diagram .cvm.down { fill: var(--bad); }
 .diagram .cvm.warn { fill: var(--warn); }
-.diagram .disk { fill: var(--bg-3); stroke: var(--line-2); stroke-width: 0.75; }
-.diagram .disk.failed { fill: var(--bad-bg); stroke: var(--bad); }
+.diagram .disk { fill: var(--part); }
+.diagram .disk.failed { fill: var(--bad-bg); stroke: none; }
 .diagram .tile-local { fill: var(--ink); }
 .diagram .tile-rep { fill: var(--s2); }
 .diagram .tile-par { fill: var(--flow); }
 .diagram .tile-under { fill: var(--warn); }
 .diagram .tile-lost { fill: var(--bad); }
 .diagram .tile-dim { opacity: 0.18; }
-.diagram .xfer { stroke: var(--flow); stroke-width: 1.5; fill: none; opacity: 0.8; }
-.diagram .xfer.balance { stroke: var(--s2); stroke-dasharray: 3 3; }
 /* .beat dots are static (N2-050): only data that is actually moving animates. */
-.diagram .vm { fill: var(--bg); stroke: var(--line-2); }
-.diagram .vm.hl { stroke: var(--ink); stroke-width: 2; fill: var(--ink-soft); }
-.diagram .vm.restart { stroke: var(--warn); }
-.diagram .vm.failed { stroke: var(--bad); fill: var(--bad-bg); }
+.diagram .vm { fill: var(--part); }
+.diagram .vm.hl { fill: var(--ink); }
+.diagram .vm.restart { fill: color-mix(in srgb, var(--warn) 35%, var(--card)); }
+.diagram .vm.failed { fill: var(--bad-part); stroke: none; }
 
 /* ── responsive ───────────────────────────────────────────────────── */
 @media (max-width: 1440px) {
@@ -644,34 +650,65 @@ body.stage .mod-head { padding-right: 9.5rem; }   /* room for the stage's back, 
 .tracks button:hover, .tracks button:focus-visible { background: var(--bg-3); }
 .tracks span { font-size: var(--fs-12); color: var(--muted); line-height: 1.4; }
 
-/* shared diagram parts (N2-008, N2-009) */
-.diagram .pt-vm rect { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .pt-vm text { fill: var(--text-2); }
-.diagram .pt-vm.hl rect { stroke: var(--accent); stroke-width: 2; fill: var(--sel); }
-.diagram .pt-vm.down rect { stroke: var(--bad); fill: var(--bad-bg); }
-.diagram .pt-vm.warn rect, .diagram .pt-vm.moving rect { stroke: var(--warn); fill: var(--warn-bg); }
+/* shared diagram parts (N2-008, N2-009; restyled in decision 79): flat fills, no outlines */
+.diagram .pt-vm rect { fill: var(--part); rx: 6px; }
+.diagram .pt-vm text { fill: var(--text); font-weight: 500; }
+.diagram .pt-vm.hl rect, .diagram .pt-vm.moving rect { fill: var(--part-ink); }
+.diagram .pt-vm.hl text, .diagram .pt-vm.moving text { fill: var(--part-ink-text); }
+.diagram .pt-vm.warn rect { fill: var(--warn); }
+.diagram .pt-vm.warn text { fill: var(--on-flow); }
+.diagram .pt-vm.down rect { fill: var(--bad-part); }
+.diagram .pt-vm.down text { fill: var(--bad); }
 .diagram .pt-vm.off { opacity: 0.45; }
-.diagram .pt-vm.new rect { stroke: var(--ok); fill: var(--ok-bg); }
-.diagram .pt-cvm rect { fill: var(--part-cvm); }
-.diagram .pt-cvm text { fill: var(--part-cvm-text, #fff); font-weight: 600; }
-.diagram .pt-cvm.down rect { fill: var(--bad-bg); stroke: var(--bad); }
-.diagram .pt-cvm.down text { fill: var(--bad); }
-.diagram .pt-cvm.warn rect { fill: var(--warn-bg); stroke: var(--warn); }
+.diagram .pt-vm.new rect { fill: var(--ok); }
+.diagram .pt-vm.new text { fill: var(--on-flow); }
+.diagram .pt-cvm rect { fill: var(--part-cvm); rx: 7px; }
+.diagram .pt-cvm text { fill: var(--part-cvm-text); font-weight: 600; }
+.diagram .pt-cvm.busy rect { fill: var(--flow); }
+.diagram .pt-cvm.busy text { fill: var(--on-flow); }
+.diagram .pt-cvm.down rect, .diagram .pt-cvm.off rect { fill: var(--bad-part); }
+.diagram .pt-cvm.down text, .diagram .pt-cvm.off text { fill: var(--bad); }
+.diagram .pt-cvm.warn rect { fill: var(--part); }
 .diagram .pt-cvm.warn text { fill: var(--warn); }
-.diagram .pt-drive rect { fill: var(--bg-3); stroke: var(--line-2); }
-.diagram .pt-drive .pt-drive-fill { fill: var(--part-data); stroke: none; }
-.diagram .pt-drive-notch { stroke: var(--line-2); }
+.diagram .pt-drive rect { fill: var(--part); rx: 6px; }
+.diagram .pt-drive .pt-drive-fill { fill: var(--part-data); rx: 1px; }
 .diagram .pt-drive-t { font-size: 9px; fill: var(--muted); font-family: var(--font-alt); }
-.diagram .pt-drive.down rect { stroke: var(--bad); fill: var(--bad-bg); }
-.diagram .pt-node > rect { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .pt-node.bad > rect { fill: var(--bad-bg); stroke: var(--bad); }
-.diagram .pt-node.warn > rect { fill: var(--warn-bg); stroke: var(--warn); }
-.diagram .pt-node.flow > rect { stroke: var(--flow); }
+.diagram .pt-drive.down rect { fill: var(--bad-part); }
+.diagram .pt-node > rect { fill: var(--card); rx: 10px; }
+.diagram .pt-node.bad > rect { fill: var(--bad-bg); }
 .diagram .pt-node-t { font-weight: 600; }
-.diagram .pt-switch > rect { fill: var(--bg-3); stroke: var(--line-2); }
-.diagram .pt-switch .pt-port { fill: var(--line-2); stroke: none; }
-.diagram .db .db-r { fill: var(--b, var(--blk-0)); }
-.diagram .db .db-t { fill: #fff; font-weight: 700; font-family: var(--font-head); }
+.diagram .pt-switch > rect { fill: var(--part); }
+.diagram .pt-switch .pt-port { fill: var(--s2); }
+.diagram .db .db-r { fill: var(--part-ink); }
+.diagram .db .db-t { fill: var(--part-ink-text); font-weight: 700; font-family: var(--font-head); }
+/* look here: the part the step is about fills solid, and the words written on it (its group's own) turn light */
+.diagram .lit.lit > text:not(.on-cvm), .diagram .lit.lit > text tspan { fill: var(--ink-text); }
+.diagram .lit > text:is(.muted, .faint) { opacity: 0.8; }
+.diagram .pt-node.flow > rect { fill: var(--ink); }
+.diagram .pt-node.flow > text { fill: var(--ink-text); }
+/* a broken part keeps its place, in two pieces */
+.diagram .snapped rect { fill: var(--bad-part); }
+.diagram .snapped text { fill: var(--bad); }
+
+/* data in motion (trail.tsx) */
+.tr { --c: var(--flow); }
+.tr.alt { --c: var(--flow-alt); }
+.tr.ok { --c: var(--ok); }
+.tr.warn { --c: var(--warn); }
+.tr.bad { --c: var(--bad); }
+.tr.ink { --c: var(--part-ink); }
+.tr path { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+/* a quiet connection: lines of data draw over it, so they need no faint route of their own */
+.diagram .wire { fill: none; stroke: var(--line-2); stroke-width: 3; stroke-linejoin: round; }
+.diagram .wire.bad { stroke: var(--bad); opacity: 0.45; }
+.wire ~ .tr .tr-route, .wire ~ g .tr-route, .ai-wire ~ .tr .tr-route, .ai-wire ~ g .tr-route { display: none; }
+.tr .tr-route { stroke: var(--s2); stroke-width: 1.25; opacity: 0.5; }
+.tr .tr-pipe { opacity: 0.2; }
+.tr .tr-head { fill: var(--c); stroke: var(--card); stroke-width: 1.5; }
+.diagram .tr .tr-t { fill: var(--on-flow); font-weight: 700; }
+.diagram .tr.ink .tr-t { fill: var(--part-ink-text); }
+.dl-swline { fill: none; stroke: var(--flow); stroke-width: 5; stroke-linecap: round; }
+.dl-swalt { fill: var(--flow-alt); }
 
 /* home (N2-020): the platform as a labeled stack of neutral cards */
 .hm { max-width: var(--wide); width: 100%; margin: 0 auto; padding: var(--sp-6) var(--gutter) var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4); }

@@ -225,17 +225,14 @@ export function Follow({ tone, k, children, live }: { tone?: Tone | 'ink'; k: st
   );
 }
 
-export function Legend({ items }: { items: { cls?: string; color?: string; label: string; dashed?: boolean }[] }) {
+export function Legend({ items }: { items: { cls?: string; color?: string; label: string; }[] }) {
   return (
     <div class="legend">
       {items.map((i) => (
         <span key={i.label}>
           <i
             class="sw"
-            style={{
-              background: i.dashed ? 'transparent' : i.color,
-              border: i.dashed ? `1.5px dashed ${i.color}` : undefined,
-            }}
+            style={{ background: i.color }}
           />
           {i.label}
         </span>

@@ -27,7 +27,10 @@ The landing page reproduces the "One Platform For All Apps, Data & AI Anywhere" 
 - Brand / structure: `--ink` `#7855fa` (dark) / `#6a45f0` (light), with `--ink-soft`, `--ink-line` and `--ink-fg` (purple used as text on the page background).
 - Status, always paired with an icon and a word: `--ok` healthy, `--warn` degraded or rebuilding, `--bad` failed or data at risk, `--flow` data in motion. Each has a `-bg` tint.
 - Neutrals: `--bg`, `--bg-2`, `--bg-3`, `--sel`, `--line`, `--line-2`, `--text`, `--text-2`, `--muted`, `--faint`, `--track`, `--s2`, `--s3`. Text tokens (`--muted`, `--faint`, `--ok`, `--warn`, `--bad`, `--flow`) should reach 4.5:1 on the page and card greys; the axe sweep in `tests/smoke/a11y.spec.ts` checks it on every page and tab at 1440 px.
+- Pictures (decision 79): flat fills, no outlines. `--ground` is the stage, `--zone` an area or band, `--card` a machine, `--part` what is in it; `--bad-part` a broken part. Inside `.diagram`, `--ink` is a neutral near-black (near-white in the dark theme), not the brand purple. The part the step is about fills solid with `--ink`; `lit` on its group turns the text written on it light. `--flow-alt` is a second thing moving at the same time.
 
 ## Type, space and motion
+
+Animations draw what moves with the parts in `src/ui/components/trail.tsx`: `Trail`/`Fly` (a line that stays until its step ends), `Trip` (a request and its answer), `Stream` (steady traffic), `Capsule` (separate requests), `Fly` with `refused` (hits a wall and bounces back), `Stop` (a cut link) and `Snap` (broken; `whole` for a node or site that goes down). A VM that moves appears in its new place when its line lands; many copies at once get a thin line each. Draw lines before boxes and text, so they pass underneath, and keep routes to right angles.
 
 Inter and JetBrains Mono are inlined as woff2 subsets (`src/fonts`). Sizes (`--fs-*`) and spacing (`--sp-*`, 4px grid) are rem on a fluid root, so the layout scales from laptop to a 4K projector. Motion uses `--ease`, `--t-fast`, `--t-med`, `--t-slow`, and everything continuous stops under `prefers-reduced-motion`.

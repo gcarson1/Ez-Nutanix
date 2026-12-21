@@ -4,13 +4,15 @@
 // through Agent Gateway; roles, sharing and monitoring govern it; every team ends up on one platform.
 // The other tabs show each part in detail. Claims: research row 7a, facts REV-5, AGW-1 to AGW-5,
 // AI-8 to AI-10 and AI-19.
+import { Camera, ride, type Box, type Shot } from '../../components/camera';
 import { NodeFrame } from '../../components/parts';
 import { ease, prog } from '../../components/show';
-import { Gpu, Story, W, fly, pts, type Pt, type StoryStep } from './kit';
+import { Fly, Trip } from '../../components/trail';
+import { Gpu, Story, W, pts, type Pt, type StoryStep } from './kit';
 
-const S = [0, 8, 15, 22, 30, 38];
-const END = 46;
-const STEPS: StoryStep[] = [
+export const S = [0, 8, 15, 22, 30, 38];
+export const END = 46;
+export const STEPS: StoryStep[] = [
   {
     tone: 'warn',
     k: 'Every team wants AI',
@@ -152,6 +154,39 @@ function teamState(i: number, t: number): { l: string[]; tone?: 'ok' | 'warn' | 
   return { l: [['connecting to the endpoint', 'endpoint ready, no access yet', 'connecting through Agent Gateway'][i]] };
 }
 
+const card = (i: number): Box => ({ x: cardX(i) - 4, y: 0, w: CARD.w + 8, h: CARD.y + CARD.h + 8 });
+const bandBox = (k: number): Box => ({ x: bandX(k) - 4, y: BAND.y - 4, w: BW + 8, h: BAND.h + 8 });
+const DC_BOX: Box = { x: 0, y: SITE.y - 6, w: DC.w + 6, h: SITE.h + 6 };
+
+/** The camera takes each team and part as it is named, and goes with the model and then the first request. */
+export const SHOTS: Shot[] = [
+  { at: 0 },
+  { at: 2.8, box: { x: 0, y: 0, w: W, h: 222 }, say: 'Support sends customer data to a public AI service,' },
+  { at: 4.3, box: card(1), say: 'the finance team is told no,' },
+  { at: 5.5, box: card(2), say: 'a coding agent runs on its own key,' },
+  { at: 6.7, box: card(3), say: 'and the platform team cannot see any of it.' },
+  { at: 8 },
+  { at: 10.2, say: 'Nutanix Enterprise AI (NAI) runs on Kubernetes you control:' },
+  { at: 11.2, box: DC_BOX, say: 'NKP on Nutanix in your data center,' },
+  { at: 12.2, box: { x: 574, y: SITE.y - 18, w: 192, h: SITE.h + 18 }, say: 'Amazon EKS, Azure AKS or Google GKE in your own cloud account,' },
+  { at: 13.1, box: { x: 774, y: SITE.y - 18, w: 186, h: SITE.h + 18 }, say: 'or a site with no internet at all.' },
+  { at: 14, box: DC_BOX, say: 'Here it runs in the data center, on servers with GPUs.' },
+  { at: 15.9, box: bandBox(0), say: 'The admin picks a model from NAI’s catalog:' },
+  { at: 16.9, box: (t) => ride(LOAD_PATH(0), prog(t, LOAD[0], LANDED[0]), 440, 182), clear: true, say: 'NAI deploys it as an endpoint with one address,' },
+  { at: 18.7, box: DC_BOX, say: 'and a copy of the model, a replica, on each of two GPUs.' },
+  { at: 22 },
+  { at: 23, box: (t) => ride(path(TRIPS[0].team, TRIPS[0].gpu), prog(t, TRIPS[0].at, TRIPS[0].at + TRIP.out), 440, 182), clear: true, say: 'Apps call the endpoint with an API token,' },
+  { at: 24.9 },
+  { at: 26, box: { x: cardX(2) - 4, y: 0, w: CARD.w + 8, h: LAYER.y + LAYER.h + 6 }, say: 'Agents go through Agent Gateway: one address for every model, with fallback and rate limits,' },
+  { at: 28.6, box: bandBox(2), say: 'and an MCP Gateway that checks each tool call and logs it.' },
+  { at: 30.2 },
+  { at: 31.4, box: bandBox(3), say: 'Roles decide who may create endpoints and API keys, models are shared only with the teams that need them, and GPU and model use is monitored.' },
+  // the card gets its answer at 35.5: until then the whole picture shows the request on its way
+  { at: 33.4, say: 'In the Agent app, the finance analyst’s answers come from the team’s own documents, with citations.' },
+  { at: 35.5, box: card(1), say: 'In the Agent app, the finance analyst’s answers come from the team’s own documents, with citations.' },
+  { at: 37.4 },
+];
+
 function Diagram({ t, sc }: { t: number; sc: number }) {
   const layer = ease(prog(t, LAYER_IN, LAYER_IN + 1.2));
   const siteIn = (k: number) => ease(prog(t, S[1] + 0.4 + k * 0.4, S[1] + 1.2 + k * 0.4));
@@ -178,6 +213,7 @@ function Diagram({ t, sc }: { t: number; sc: number }) {
       role="img"
       aria-label="Four teams each reach AI their own way, and support's customer data leaves for a public AI service. Nutanix Enterprise AI then runs on Kubernetes in the data center: a model from its catalog becomes an endpoint with a replica on each of two GPUs, apps call it, agents go through Agent Gateway, and roles and model sharing govern it, so every team uses AI on one platform the company controls."
     >
+     <Camera shots={SHOTS} w={W} h={H}>
       {/* the first scene's line, where NAI will be */}
       {sc === 0 && (
         <text x={W / 2} y={262} text-anchor="middle" class="halo d-title" style={{ fontWeight: 600, opacity: ease(prog(t, 1.2, 2.2)) }}>
@@ -188,7 +224,9 @@ function Diagram({ t, sc }: { t: number; sc: number }) {
       {/* the public AI service, outside the company */}
       {publicOut > 0 && (
         <g style={{ opacity: publicOut * ease(prog(t, 0.8, 1.6)) }}>
-          <polyline points={pts(LEAK_PATH)} class="ai-wire leak" />
+          {LEAK.map((a) => (
+            <Fly key={a} t={t} a={a} b={a + 1.6} path={LEAK_PATH} tone="warn" />
+          ))}
           <rect x={700} y={152} width={248} height={64} rx={6} class="ai-box leak" />
           <text class="d-label" x={714} y={176} style={{ fontWeight: 600 }}>
             Public AI service
@@ -198,6 +236,15 @@ function Diagram({ t, sc }: { t: number; sc: number }) {
           </text>
         </g>
       )}
+
+      {/* requests and answers, and the model's two copies on their way to the GPUs: behind the boxes, so a route never covers words */}
+      {layer > 0 && <rect x={0} y={LAYER.y} width={W} height={LAYER.h} rx={6} class="ai-ep" style={{ opacity: layer, transform: `translateY(${(1 - layer) * -16}px)` }} />}
+      {LOAD.map((a, g) => (
+        <Fly key={g} t={t} a={a} b={a + FLIGHT} path={LOAD_PATH(g)} tone="ink" />
+      ))}
+      {TRIPS.map((r, k) => (
+        <Trip key={k} t={t} at={r.at} travel={TRIP.out} work={TRIP.hold} path={path(r.team, r.gpu)} />
+      ))}
 
       {/* the teams */}
       {TEAMS.map((name, i) => {
@@ -224,7 +271,6 @@ function Diagram({ t, sc }: { t: number; sc: number }) {
       {/* NAI */}
       {layer > 0 && (
         <g style={{ opacity: layer, transform: `translateY(${(1 - layer) * -16}px)` }}>
-          <rect x={0} y={LAYER.y} width={W} height={LAYER.h} rx={6} class="ai-ep" />
           <text class="d-title" x={12} y={LAYER.y + 23} style={{ fontWeight: 650 }}>
             Nutanix Enterprise AI
           </text>
@@ -306,24 +352,7 @@ function Diagram({ t, sc }: { t: number; sc: number }) {
           )}
         </g>
       ))}
-
-      {/* things in flight: support's data leaving, the model's copies, requests and answers */}
-      {sc === 0 &&
-        LEAK.map((a, k) => {
-          const p = fly(t, a, a + 1.6, LEAK_PATH);
-          return p && <circle key={k} cx={p[0]} cy={p[1]} r={6} class="ai-leak" />;
-        })}
-      {LOAD.map((a, g) => {
-        const p = fly(t, a, a + FLIGHT, LOAD_PATH(g));
-        return p && <rect key={g} class="ai-model" x={p[0] - 9} y={p[1] - 9} width={18} height={18} rx={3} />;
-      })}
-      {TRIPS.map((r, k) => {
-        const p = path(r.team, r.gpu);
-        const out = fly(t, r.at, r.at + TRIP.out, p);
-        const back = fly(t, r.at + TRIP.out + TRIP.hold, tripEnd(r.at), p.slice().reverse() as Pt[]);
-        const q = out ?? back;
-        return q && <circle key={k} cx={q[0]} cy={q[1]} r={6} class={out ? 'ai-req' : 'ai-ans'} />;
-      })}
+     </Camera>
     </svg>
   );
 }
@@ -335,6 +364,7 @@ export default function OverviewView() {
       at={S}
       end={END}
       poster={END - 1}
+      shots={SHOTS}
       label="Enterprise AI overview"
       why="A simplified story with example teams, a model and times compressed. Agent Gateway is licensed separately, and it can also register a remote NAI cluster as a provider. The other tabs show each part in detail: endpoints and replicas, GPUs, faster answers, models and data, and Agent Gateway."
       legend={[

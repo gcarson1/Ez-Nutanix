@@ -3,14 +3,16 @@
 // way; Nutanix Unified Storage arrives and serves files, blocks and objects from the Distributed Storage
 // Fabric (DSF); the fabric grows by a node and LCM upgrades it node by node; a team, a database host and
 // a backup app each get the protocol they already use. Facts: REV-1 to REV-3, TIER-4, EC-5, research E.
+import { Camera, Caption, type Box, type Shot } from '../../components/camera';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar } from '../../components/controls';
-import { Kpis, Show, ease, flowDots, phaseAt, prog, type Point } from '../../components/show';
+import { Kpis, Show, ease, phaseAt, prog, type Point } from '../../components/show';
+import { Stream } from '../../components/trail';
 
-const S = [0, 8, 16, 24, 33, 42];
-const END = 50;
+export const S = [0, 8, 16, 24, 33, 42];
+export const END = 50;
 
-const SCENES: { tone: Point['tone']; k: string; label: string; text: string }[] = [
+export const SCENES: { tone: Point['tone']; k: string; label: string; text: string }[] = [
   { tone: 'ink', k: 'Silos', label: 'Files, blocks and objects often live in separate silos.', text: 'A NAS filer holds the file shares, a SAN array the block volumes, and an object store the backups and app data. Each comes with its own console, capacity plan, upgrades and support contract.' },
   { tone: 'warn', k: 'Hidden work', label: 'Every silo is its own project.', text: 'Behind every silo the same work repeats: capacity planning, upgrades, data protection, ransomware defense, monitoring and support. Three silos, six jobs each: 18 separate processes.' },
   { tone: 'flow', k: 'NUS arrives', label: 'One platform for files, blocks and objects.', text: 'Nutanix Unified Storage (NUS) serves Files (SMB and NFS), Volumes (iSCSI) and Objects (S3) from the Distributed Storage Fabric (DSF), on the same clusters as your VMs or on dedicated storage clusters.' },
@@ -18,7 +20,7 @@ const SCENES: { tone: Point['tone']; k: string; label: string; text: string }[] 
   { tone: 'ok', k: 'Everyone served', label: 'Teams get shares, hosts get volumes, apps get buckets.', text: 'A team’s SMB share, a database host’s iSCSI volume and a backup app’s S3 bucket with Object Lock all come from the same platform, each over the protocol it already uses.' },
   { tone: 'ok', k: 'The outcome', label: 'One storage platform, run like the rest of your cloud.', text: 'One platform to manage, size and upgrade instead of three. Data Lens watches Files and Objects for ransomware, and WORM buckets keep backups from being changed or deleted until their retention ends.' },
 ];
-const STEPS = paced(S, SCENES.map((s) => [s.k, s.text]));
+export const STEPS = paced(S, SCENES.map((s) => [s.k, s.text]));
 /** When the silos have faded out after NUS arrives; the legend switches then. */
 const SILOS_GONE = S[2] + 2;
 
@@ -44,15 +46,43 @@ const TW = (W - 4 * 12) / 3;
 const tileX = (i: number) => 12 + i * (TW + 12);
 const mid = (i: number) => tileX(i) + TW / 2;
 const TILE = { y: LAYER.y + 12, h: 74 };
-/** The users' cards end here; their data runs from here into the middle of each tile. */
+/** The users' cards end here; their data runs from here into each tile. */
 const CARD_END = 84;
-const DOT_LEN = TILE.y + TILE.h / 2 - CARD_END;
 const NW = 150;
 const nodeX = (k: number) => 24 + k * 166;
 const CHIPS = ['copies on other nodes', 'self-healing', 'data efficiency'];
 /** Scene 4: a fifth node joins, then LCM upgrades the nodes one at a time. */
 const ADD_AT = S[3] + 1.5;
 const LCM_AT = S[3] + 4;
+
+const silo = (i: number): Box => ({ x: siloX(i) - 4, y: BOT.y - 8, w: SW + 8, h: BOT.h + 8 });
+/** One user's card with the service tile under it. */
+const user = (i: number): Box => ({ x: tileX(i) - 6, y: 0, w: TW + 12, h: TILE.y + TILE.h + 8 });
+const band = (y: number, h: number): Box => ({ x: 0, y, w: W, h });
+
+/** The camera takes the silos, the parts of the platform and its users one at a time, as they are named. */
+export const SHOTS: Shot[] = [
+  { at: 0 },
+  { at: 1.9, box: silo(0), say: 'A NAS filer holds the file shares,' },
+  { at: 3.4, box: silo(1), say: 'a SAN array the block volumes,' },
+  { at: 4.9, box: silo(2), say: 'and an object store the backups and app data.' },
+  { at: 6.4 },
+  { at: 9.4, box: { x: siloX(0) - 4, y: 34, w: SW + 8, h: H - 34 }, say: 'Behind every silo the same work repeats:' },
+  { at: 12.8, say: 'Three silos, six jobs each: 18 separate processes.' },
+  { at: 18.4, box: band(LAYER.y, LAYER.h), say: 'Nutanix Unified Storage (NUS) serves Files (SMB and NFS), Volumes (iSCSI) and Objects (S3)' },
+  { at: 20.4, box: band(BOT.y, BOT.h), say: 'from the Distributed Storage Fabric (DSF),' },
+  { at: 22.4 },
+  { at: 24.6, box: { x: 4, y: BOT.y + 106, w: 610, h: 44 }, say: 'All three inherit the DSF’s copies, self-healing and data efficiency.' },
+  { at: 26.4, box: { x: nodeX(3) - 10, y: BOT.y + 26, w: 2 * NW + 36, h: 80 }, say: 'Capacity grows by adding nodes,' },
+  { at: 28.2, box: band(BOT.y + 26, 80), say: 'and upgrades run through Life Cycle Manager (LCM) like the rest of the cluster.' },
+  { at: 31.2 },
+  { at: 34.6, box: user(0), say: 'A team’s SMB share,' },
+  { at: 36.2, box: user(1), say: 'a database host’s iSCSI volume' },
+  { at: 37.8, box: user(2), say: 'and a backup app’s S3 bucket with Object Lock' },
+  { at: 39.6 },
+  { at: 44, box: band(LAYER.y, LAYER.h), say: 'Data Lens watches Files and Objects for ransomware,' },
+  { at: 46.5 },
+];
 
 function StorageDiagram({ t }: { t: number }) {
   const sc = phaseAt(S, t);
@@ -71,6 +101,7 @@ function StorageDiagram({ t }: { t: number }) {
 
   return (
     <svg class="diagram" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A NAS filer, a SAN array and an object store each start out managed separately, with the same six jobs repeated for each. Nutanix Unified Storage arrives with Files, Volumes and Objects on one distributed storage fabric, which grows by a node and is upgraded node by node through LCM. A team gets an SMB share, a database host an iSCSI volume and a backup app an S3 bucket with Object Lock, and Data Lens watches Files and Objects for ransomware.">
+     <Camera shots={SHOTS} w={W} h={H}>
       {/* the on-screen label for the first two scenes */}
       {sc < 2 && (
         <text x={W / 2} y={sc === 0 ? 150 : 24} text-anchor="middle" class="halo d-title" style={{ fontWeight: 600, opacity: sc === 0 ? ease(prog(t, 1.4, 2.4)) : 1 }}>
@@ -134,8 +165,8 @@ function StorageDiagram({ t }: { t: number }) {
         </g>
       )}
       {/* each user's data flowing into its service, drawn over the layer */}
-      {SVCS.flatMap((s, i) => (tileOn(i) ? flowDots(t, DOT_LEN, 2).map((p, k) => <circle key={`${s.name}${k}`} cx={mid(i)} cy={CARD_END + p * DOT_LEN} r={5} class="sto-dot" />) : []))}
-      {SVCS.map((s, i) => linkIn(i) > 0 && <line key={s.name} x1={mid(i)} x2={mid(i)} y1={LAYER.y + LAYER.h} y2={LAYER.y + LAYER.h + (BOT.y - LAYER.y - LAYER.h) * linkIn(i)} class="sto-link" />)}
+      {SVCS.flatMap((s, i) => (tileOn(i) ? [<Stream key={s.name} path={[[mid(i), CARD_END], [mid(i), TILE.y]]} t={t} n={1} />] : []))}
+      {SVCS.map((s, i) => linkIn(i) > 0 && <line key={s.name} x1={mid(i)} x2={mid(i)} y1={LAYER.y + LAYER.h} y2={LAYER.y + LAYER.h + (BOT.y - LAYER.y - LAYER.h) * linkIn(i)} class="wire" />)}
 
       {/* scenes 1–3: the silos, each with its own tools; they fade as NUS arrives */}
       {silosOut > 0 &&
@@ -143,7 +174,7 @@ function StorageDiagram({ t }: { t: number }) {
           const x = siloX(i);
           return (
             <g key={s.name} style={{ opacity: siloIn(i) * silosOut, transform: `translateY(${(1 - siloIn(i)) * 14}px)` }}>
-              <rect x={x} y={BOT.y} width={SW} height={BOT.h} rx={14} class="sto-silo" />
+              <rect x={x} y={BOT.y} width={SW} height={BOT.h} rx={6} class="sto-silo" />
               <text class="d-label" x={x + 14} y={BOT.y + 22} style={{ fontWeight: 600 }}>
                 {s.name}
               </text>
@@ -200,6 +231,7 @@ function StorageDiagram({ t }: { t: number }) {
           ))}
         </g>
       )}
+     </Camera>
     </svg>
   );
 }
@@ -241,7 +273,7 @@ export function OverviewView() {
       foot={
         <>
           <Follow tone={scene.tone} k={scene.k}>
-            <p>{scene.text}</p>
+            <Caption text={scene.text} shots={SHOTS} t={t} />
           </Follow>
           <Kpis
             items={[

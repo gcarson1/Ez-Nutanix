@@ -7,7 +7,7 @@ import { applyFailure, type Failure } from '../../../engine/failures';
 import { victims } from '../../../engine/timeline';
 import { itemLiveCount } from '../../../engine/status';
 import type { RF } from '../../../engine/rules';
-import { arrivalSlots, flight, prog, rebuilt, settle, stagger, type Slot } from '../cluster-lab/story';
+import { arrivalSlots, flight, lanes, rebuilt, settle, stagger, travel, type Lane, type Slot } from '../cluster-lab/story';
 
 export const G_NODES = 8;
 export const PER_BLOCK = 2;
@@ -49,9 +49,25 @@ export interface GArcF {
   kind: 'rebuild' | 'redirect';
   from: GAnchor;
   to: GAnchor;
-  dots: number[];
-  /** Sim time for dots looping along the whole arc at the shared calm speed (drawn by the diagram). */
+  /** How far along its route the line is drawn (0..1), and its opacity as it fades. */
+  p: number;
+  o: number;
+  /** Its lane (0 is nearest the cards). */
+  lane: Lane;
+  /** Sim time for traffic that keeps flowing along the whole route. */
   flow?: number;
+}
+
+/** The route of a VM that restarts elsewhere; the line stays until its step ends. */
+export interface GMoveF {
+  vm: number;
+  from: Slot;
+  to: Slot;
+  p: number;
+  o: number;
+  /** Seconds since it landed. */
+  age: number;
+  lane: number;
 }
 
 export interface GFrame {
@@ -60,6 +76,9 @@ export interface GFrame {
   tiles: Map<string, GTileF[]>;
   failedDisks: string[];
   arcs: GArcF[];
+  moves: GMoveF[];
+  /** Seconds since the failure. */
+  age: number;
 }
 
 export interface GStep {
@@ -331,15 +350,23 @@ function vmsAt(p: Plan, t: number, fly: readonly [number, number]): GVmF[] {
   });
 }
 
-function rebuildArcs(p: Plan, t: number): GArcF[] {
-  const arcs: GArcF[] = [];
-  for (const r of p.rebuilds)
-    if (t >= r.start && t < r.end + 0.25)
-      arcs.push({ id: `rb${r.item}-${r.to}`, kind: 'rebuild', from: { k: 'disk', disk: r.from }, to: { k: 'disk', disk: r.to }, dots: t < r.end ? [prog(t, r.start, r.end)] : [] });
-  return arcs;
+/** The line behind each VM that restarts on another node. */
+function movesAt(p: Plan, t: number, tm: Timing, until: number): GMoveF[] {
+  return p.restarts.flatMap((r, k) => {
+    const f = flight(t, k, tm.fly, p.restarts.length);
+    const at = travel(t, { start: f.a, end: f.b, hold: until });
+    return at ? [{ vm: r.vm, from: p.b.home.get(r.vm)!, to: r.dest, ...at, lane: k }] : [];
+  });
 }
 
-const TIMING: Record<Exclude<GId, 'cvm'>, Timing> = { node: T_NODE, disk: T_DISK, block: T_BLOCK, double: T_DOUBLE, full: T_FULL };
+function rebuildArcs(p: Plan, t: number, until: number): GArcF[] {
+  return lanes(p.rebuilds, until).flatMap((r) => {
+    const at = travel(t, r);
+    return at ? [{ id: `rb${r.item}-${r.to}`, kind: 'rebuild' as const, from: { k: 'disk' as const, disk: r.from }, to: { k: 'disk' as const, disk: r.to }, ...at, lane: r.lane }] : [];
+  });
+}
+
+export const TIMING: Record<Exclude<GId, 'cvm'>, Timing> = { node: T_NODE, disk: T_DISK, block: T_BLOCK, double: T_DOUBLE, full: T_FULL };
 
 export function frameAt(id: GId, copies: Copies, t: number): GFrame {
   const p = plan(id, copies);
@@ -353,7 +380,7 @@ export function frameAt(id: GId, copies: Copies, t: number): GFrame {
         .filter((x) => x !== v)
         .sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || a - b)
         .slice(0, 2);
-      for (const q of peers) arcs.push({ id: `io${q}`, kind: 'redirect', from: { k: 'vms', node: v }, to: { k: 'cvm', node: q }, dots: [], flow: t + q * 0.9 });
+      peers.forEach((q, i) => arcs.push({ id: `io${q}`, kind: 'redirect', from: { k: 'vms', node: v }, to: { k: 'cvm', node: q }, p: 1, o: 1, lane: { i, n: 2 }, flow: t + q * 0.9 }));
     }
     return {
       nodes: Array.from({ length: G_NODES }, (_, n) => (n === v && down ? 'cvm' : 'up')),
@@ -361,16 +388,23 @@ export function frameAt(id: GId, copies: Copies, t: number): GFrame {
       tiles: tilesAt(p, t, v),
       failedDisks: [],
       arcs,
+      moves: [],
+      age: t - CVM.failAt,
     };
   }
   const tm = TIMING[id];
   const failed = t >= p.failAt;
+  const def = defFor(id, copies);
+  /** When the step that contains time `x` ends. */
+  const ends = (x: number) => def.steps.find((s) => s.at > x)?.at ?? def.duration;
   return {
     nodes: Array.from({ length: G_NODES }, (_, n) => (failed && p.downNodes.includes(n) ? 'down' : 'up')),
     vms: vmsAt(p, t, tm.fly),
     tiles: tilesAt(p, t, null),
     failedDisks: failed && p.failedDisk ? [p.failedDisk] : [],
-    arcs: rebuildArcs(p, t),
+    arcs: rebuildArcs(p, t, ends(tm.rebuild[0])),
+    moves: movesAt(p, t, tm, ends(tm.rebuild[0] - 0.8)),
+    age: t - tm.failAt,
   };
 }
 

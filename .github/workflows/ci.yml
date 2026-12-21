@@ -42,6 +42,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke
+      # The same tests against the legacy animations, which stay until the new look has settled.
+      - run: npm run smoke:legacy
       # The link-preview picture for the hosted copy (og:image); only Pages serves it.
       - run: node scripts/og-image.mjs
       - run: |

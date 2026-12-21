@@ -78,3 +78,35 @@ export function stagger(n: number, window: readonly [number, number], arc: numbe
     return { start, end: start + arc };
   });
 }
+
+/** Room for the lines of the copies in flight, in the network band under the cards. */
+export const BAND = 72;
+const LANE = 11; // the widest two lines are apart
+/** How long a finished line takes to fade, in sim seconds. */
+const FADE = 0.5;
+
+/** A line's place in a band it shares with others: `i` of `n`. */
+export interface Lane {
+  i: number;
+  n: number;
+}
+
+/** How far down the band a line runs. */
+export const laneAt = ({ i, n }: Lane) => i * Math.min(LANE, BAND / Math.max(1, n - 1));
+
+/** A line's thickness: many copies at once are drawn thinner, so every one has a line of its own. */
+export const laneW = ({ n }: Lane, full: number) => (n <= 2 ? full : Math.min(4, (BAND / (n - 1)) * 0.8));
+
+/** Give every copy a lane of its own under the cards, in the order they leave. Its line stays until its step ends (`until`). */
+export function lanes<T extends { start: number; end: number }>(list: readonly T[], until: number): (T & { lane: Lane; hold: number })[] {
+  return list
+    .slice()
+    .sort((a, b) => a.start - b.start)
+    .map((r, i) => ({ ...r, lane: { i, n: list.length }, hold: Math.max(until, r.end) }));
+}
+
+/** How far along its route something that leaves at `start` is, and how opaque its line, and the seconds since it landed; null before it leaves and once it has faded. */
+export function travel(t: number, r: { start: number; end: number; hold: number }): { p: number; o: number; age: number } | null {
+  if (t < r.start || t >= r.hold + FADE) return null;
+  return { age: t - r.end, p: ease(prog(t, r.start, r.end)), o: 1 - prog(t, r.hold, r.hold + FADE) };
+}

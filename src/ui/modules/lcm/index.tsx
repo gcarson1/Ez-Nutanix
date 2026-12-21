@@ -3,12 +3,13 @@
 // failure scenario nothing hints at the failure until it happens. All behavior comes from
 // src/engine/lcm.ts.
 import { useMemo } from 'preact/hooks';
-import './style.css';
 import { useEnum } from '../../../state/route';
 import { stepsFrom, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, fmtDur, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, Tabs } from '../../components/show';
 import { CvmBox, VmBox } from '../../components/parts';
+import { Snap, Stream, Trail, type Pt } from '../../components/trail';
+import { Camera, Caption, type Box, type Shot } from '../../components/camera';
 import { K8sUpgrade } from './k8s';
 import { COMP, DEFAULT_MINUTES, HA_RESTART_SEC, lcmStateAt, simulateLcm, type BatchId, type CompId, type LcmConfig, type LcmSim, type LcmView, type Resil } from '../../../engine/lcm';
 
@@ -36,7 +37,7 @@ interface Run {
   plan: LcmSim;
 }
 
-function simFor(sc: Scenario): Run {
+export function simFor(sc: Scenario): Run {
   const base: LcmConfig = { nodes: NODES, rf: 2, vms: NODES * 4, memLoadPct: 50, selected: SELECTED, minutes: DEFAULT_MINUTES, degraded: false, witness: true, vmsShutDown: false, fail: null, repairAt: null };
   const healthy = simulateLcm(base);
   if (sc !== 'fail') return { sim: healthy, plan: healthy };
@@ -61,7 +62,7 @@ const PHASE_TEXT: Record<string, string> = {
   'return-vms': 'VMs move back so their data is local again.',
 };
 
-function caption(sim: LcmSim, v: LcmView): { tone: Tone | 'ink'; k: string; text: string } {
+export function caption(sim: LcmSim, v: LcmView): { tone: Tone | 'ink'; k: string; text: string } {
   const [failAt, healthyAt] = sim.unhealthy ?? [Infinity, Infinity];
   const failed = `N${(sim.failNode ?? 0) + 1}`;
   if (v.done)
@@ -85,6 +86,44 @@ function caption(sim: LcmSim, v: LcmView): { tone: Tone | 'ink'; k: string; text
   return { tone: 'ink', k: 'Next node starts', text: 'One node at a time: LCM moves on only when the last node is fully back.' };
 }
 
+// ── geometry the camera also needs ──
+export const W = 820;
+const RAIL_Y = 88;
+const RAIL_H = 34;
+const TOP = RAIL_Y + RAIL_H + 54; // the node cards
+const GAP = 14;
+const nodeWidth = (n: number) => Math.min(240, (W - 20 - GAP * (Math.min(n, 4) - 1)) / Math.min(n, 4));
+
+/** The camera shows the first node of each kind of update up close, then the whole cluster as the rest repeat it. */
+export function shotsFor(sim: LcmSim): Shot[] {
+  const w = nodeWidth(NODES);
+  const node = (i: number): Box => ({ x: (W - NODES * w - (NODES - 1) * GAP) / 2 + i * (w + GAP) - 6, y: TOP - 6, w: w + 12, h: 220 });
+  const row: Box = { x: 0, y: TOP - 10, w: W, h: 230 };
+  const [failAt, healthyAt] = sim.unhealthy ?? [Infinity, Infinity];
+  const [aos, ahv] = (['aos', 'ahv'] as const).map((b) => sim.visits.filter((v) => v.batch === b));
+  const at = (batch: BatchId, i: number, phase: string) => sim.segs.find((g) => g.batch === batch && g.node === i && g.phase === phase)!.start;
+  const shots: Shot[] = [
+    { at: 0 },
+    { at: aos[0].start, box: node(aos[0].node) },
+    { at: (aos[0].start + aos[1].start) / 2 },
+    { at: ahv[0].start, box: row, say: 'Its VMs move live to the other nodes.' },
+    // a second into the update: a move takes longer here, and must not start before the whole row has been seen
+    // clear: its VMs come back while this is still on screen, and must not arrive out of the dark
+    { at: at('ahv', ahv[0].node, 'update') + sim.end / 22, box: node(ahv[0].node), clear: true },
+    { at: ahv[1].start },
+  ].filter((s) => s.at < failAt);
+  if (sim.unhealthy) {
+    const failed = `N${sim.failNode! + 1}`;
+    shots.push(
+      { at: failAt, box: node(sim.failNode!), say: `No warning: ${failed} just went down.` },
+      { at: failAt + HA_RESTART_SEC / 2, say: 'HA restarts its VMs on the other nodes, and the cluster starts rebuilding the missing data copies right away.' },
+      { at: sim.repairAt!, box: node(sim.failNode!) },
+      { at: healthyAt },
+    );
+  }
+  return shots;
+}
+
 function ClusterUpgrade() {
   const [sc, setSc] = useEnum<Scenario>('sc', 'healthy', SCENARIOS.map((s) => s.value));
   const { sim, plan } = useMemo(() => simFor(sc), [sc]);
@@ -96,6 +135,7 @@ function ClusterUpgrade() {
   const poster = sim.unhealthy ? sim.unhealthy[0] + HA_RESTART_SEC + 600 : end - sim.end / 110;
   const clock = useClock({ rate: sim.end / 22, duration: end, keys: true, poster, steps });
   useRestartOn(clock, [sc]);
+  const shots = useMemo(() => shotsFor(sim), [sim]);
   const view = lcmStateAt(sim, clock.t);
   const line = caption(sim, view);
   // An unplanned failure starts a rebuild of the lost copies at once; a planned upgrade does not.
@@ -108,7 +148,7 @@ function ClusterUpgrade() {
       foot={
         <>
           <Follow tone={line.tone} k={line.k}>
-            <p>{line.text}</p>
+            <Caption text={line.text} shots={shots} t={clock.t} />
           </Follow>
           <Kpis
             items={[
@@ -122,17 +162,18 @@ function ClusterUpgrade() {
       }
     >
       <div class="diagram-scroll">
-        <UpgradeDiagram sim={sim} plan={plan} view={view} />
+        <UpgradeDiagram sim={sim} plan={plan} view={view} shots={shots} />
       </div>
       <Legend
         items={[
-          { color: 'var(--ink)', label: 'Controller VM (CVM) running' },
+          { color: 'var(--part-cvm)', label: 'Controller VM (CVM) running' },
+          { color: 'var(--ink)', label: 'Node getting ready or rejoining' },
           { color: 'var(--warn)', label: 'Out of service for the update' },
-          { color: 'var(--flow)', label: 'Node being updated · VM moving' },
+          { color: 'var(--flow)', label: 'Current stage · VM moving · I/O to other CVMs' },
           ...(sc === 'fail'
             ? [
                 { color: 'var(--bad)', label: 'Failed' },
-                { color: 'var(--warn)', label: 'LCM holding' },
+                { color: 'var(--warn)', label: 'LCM holding · VM being restarted by HA' },
               ]
             : []),
         ]}
@@ -161,16 +202,16 @@ function VerTag({ x, y, w, name, from, to, done, now }: { x: number; y: number; 
   );
 }
 
-function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: LcmView }) {
-  const W = 820;
+function UpgradeDiagram({ sim, plan, view, shots }: { sim: LcmSim; plan: LcmSim; view: LcmView; shots: readonly Shot[] }) {
   const n = sim.cfg.nodes;
   const stripY = 20;
-  const railY = 88;
-  const railH = 34;
+  const railY = RAIL_Y;
+  const railH = RAIL_H;
   // Until a node fails the rail shows LCM's plan, so nothing gives the failure away. From the
   // failure on it shows the new plan, with LCM holding.
   const failAt = sim.unhealthy?.[0] ?? Infinity;
   const hit = view.t >= failAt;
+  const failAge = ((view.t - failAt) * 22) / sim.end; // in seconds on screen, about
   const rail = hit ? sim : plan;
   const end = rail.end || 1;
   const X = (t: number) => 10 + (Math.min(t, end) / end) * (W - 20);
@@ -182,30 +223,43 @@ function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: 
 
   const perRow = n <= 4 ? n : n <= 16 ? 4 : 8;
   const rows = Math.ceil(n / perRow);
-  const gap = 14;
-  const nodeW = Math.min(240, (W - 20 - gap * (perRow - 1)) / perRow);
+  const gap = GAP;
+  const nodeW = nodeWidth(n);
   const rowW = perRow * nodeW + (perRow - 1) * gap;
   const x0 = (W - rowW) / 2;
   const vmW = 38;
   const vmH = 20;
   const vmGap = 4;
   const vmCols = Math.max(1, Math.floor((nodeW - 20 + vmGap) / (vmW + vmGap)));
-  const maxVmRows = Math.max(1, ...Array.from({ length: n }, (_, i) => Math.ceil(view.vms.filter((v) => v.node === i).length / vmCols)));
+  const maxVmRows = Math.max(1, ...Array.from({ length: n }, (_, i) => Math.ceil(view.vms.filter((v) => v.node === i || v.moving?.from === i).length / vmCols)));
   const vmTop = 108;
   const nodeH = vmTop + Math.min(4, maxVmRows) * (vmH + vmGap) + 6;
-  const top = railY + railH + 54;
+  const top = TOP;
   const H = top + rows * (nodeH + gap) + 22;
   const nodePos = (i: number) => ({ x: x0 + (i % perRow) * (nodeW + gap), y: top + Math.floor(i / perRow) * (nodeH + gap) });
 
   // VM slots per node
   const slotOf = new Map<number, { x: number; y: number }>();
+  const leftFrom = new Map<number, { x: number; y: number }>(); // a VM on its way keeps its old slot until it lands
   for (let i = 0; i < n; i++) {
-    const here = view.vms.filter((v) => v.node === i);
+    const here = view.vms.filter((v) => v.node === i || v.moving?.from === i);
     const p = nodePos(i);
     here.forEach((v, k) => {
-      slotOf.set(v.id, { x: p.x + 10 + (k % vmCols) * (vmW + vmGap), y: p.y + vmTop + Math.min(3, Math.floor(k / vmCols)) * (vmH + vmGap) });
+      (v.node === i ? slotOf : leftFrom).set(v.id, { x: p.x + 10 + (k % vmCols) * (vmW + vmGap), y: p.y + vmTop + Math.min(3, Math.floor(k / vmCols)) * (vmH + vmGap) });
     });
   }
+
+  /** From node a to node b (top left corners, x at the center): under the row they share, or through the gap between their rows. */
+  const between = (a: { x: number; y: number }, b: { x: number; y: number }): Pt[] => {
+    const lane = (a.y <= b.y ? a.y : a.y - nodeH - gap) + nodeH + gap / 2;
+    return [[a.x, a.y <= b.y ? a.y + nodeH : a.y], [a.x, lane], [b.x, lane], [b.x, b.y > a.y ? b.y : b.y + nodeH]];
+  };
+  /** A VM's way to its next slot, through the same gap. */
+  const movePath = (from: { x: number; y: number }, to: { x: number; y: number }): Pt[] => {
+    const row = (y: number) => Math.floor((y - top) / (nodeH + gap));
+    const lane = top + Math.max(0, row(to.y) < row(from.y) ? row(from.y) - 1 : row(from.y)) * (nodeH + gap) + nodeH + gap / 2;
+    return [[from.x + vmW / 2, from.y + vmH / 2], [from.x + vmW / 2, lane], [to.x + vmW / 2, lane], [to.x + vmW / 2, to.y + vmH / 2]];
+  };
 
   const failX = hit ? X(failAt) : null;
   const repairX = sim.repairAt !== null && view.t >= sim.repairAt ? X(sim.repairAt) : null;
@@ -219,6 +273,7 @@ function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: 
   let sx = 10;
   return (
     <svg class="diagram lcm-dia" viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: `${W}px` }} role="img" aria-label={`Rolling upgrade of ${n} nodes. ${view.resiliency.text}`}>
+     <Camera shots={shots} w={W} h={H}>
       <text x={10} y={13} class="d-sub muted">
         Stages of an LCM run
       </text>
@@ -256,7 +311,7 @@ function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: 
             </g>
           ),
       )}
-      <rect x={10} y={railY} width={W - 20} height={railH} class="bg2" stroke="var(--line-2)" />
+      <rect x={10} y={railY} width={W - 20} height={railH} class="bg3" />
       {rail.csegs.map((c, i) => {
         if (c.kind !== 'wait') return <rect key={`c${i}`} x={X(c.start)} y={railY + 1} width={Math.max(1, X(c.end) - X(c.start))} height={railH - 2} class={view.t >= c.end ? 'lcm-done' : view.t >= c.start ? 'lcm-now' : 'bg3'} />;
         // The hold grows as it happens: how long it lasts depends on the repair.
@@ -338,7 +393,10 @@ function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: 
         const tagW = nodeW - 82;
         return (
           <g key={nd.id}>
-            <rect x={p.x} y={p.y} width={nodeW} height={nodeH} class={`node-box ${boxCls}`} />
+           <g class={boxCls === 'sel' ? 'lit' : undefined}>
+            <Snap whole {...p} w={nodeW} h={nodeH} age={nd.failed ? failAge : 0}>
+              <rect x={p.x} y={p.y} width={nodeW} height={nodeH} class={`node-box ${boxCls}`} />
+            </Snap>
             <text x={p.x + 10} y={p.y + 22} class="d-title">
               {nd.name}
             </text>
@@ -351,13 +409,16 @@ function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: 
                 {cvmIo && sim.cfg.nodes > 1 ? 'I/O → other CVMs' : fwDone ? '✓ firmware' : 'firmware pending'}
               </text>
             )}
+           </g>
+           <Snap whole {...p} w={nodeW} h={nodeH} age={nd.failed ? failAge : 0}>
             <CvmBox x={p.x + 10} y={p.y + 50} w={56} h={22} state={cvmState} />
             {hasAos && <VerTag x={tagX} y={p.y + 50} w={tagW} name="AOS" from={COMP.aos.from} to={COMP.aos.to} done={nd.done.includes('aos')} now={rolling === 'aos'} />}
-            <rect x={p.x + 10} y={p.y + 78} width={56} height={22} rx={4} class="bg3" stroke="var(--line-2)" />
+            <rect x={p.x + 10} y={p.y + 78} width={56} height={22} rx={4} class="bg3" />
             <text x={p.x + 38} y={p.y + 93} text-anchor="middle" class="d-fine">
               AHV host
             </text>
             {hasAhv && <VerTag x={tagX} y={p.y + 78} w={tagW} name="AHV" from={COMP.ahv.from} to={COMP.ahv.to} done={nd.done.includes('ahv')} now={rolling === 'ahv'} />}
+           </Snap>
           </g>
         );
       })}
@@ -367,32 +428,20 @@ function UpgradeDiagram({ sim, plan, view }: { sim: LcmSim; plan: LcmSim; view: 
         const others = [1, 2].map((k) => (view.current!.node + k) % n).filter((o, i, arr) => o !== view.current!.node && arr.indexOf(o) === i);
         return others.map((o) => {
           const b = nodePos(o);
-          return <path key={`io${o}`} d={`M${a.x + nodeW / 2} ${a.y + nodeH - 4} C ${a.x + nodeW / 2} ${a.y + nodeH + 12}, ${b.x + nodeW / 2} ${b.y + nodeH + 12}, ${b.x + nodeW / 2} ${b.y + nodeH - 4}`} class="xfer" stroke-dasharray="5 4" />;
+          return <Stream key={`io${o}`} path={between({ x: a.x + nodeW / 2, y: a.y }, { x: b.x + nodeW / 2, y: b.y })} t={(view.t * 22) / sim.end} w={6} />;
         });
       })()}
-      {/* VMs */}
+      {/* a VM that moves: its line first, then the VM in its new place; until then it stays where it was */}
+      {view.vms.map((v) => v.moving && <Trail key={`m${v.id}`} path={movePath(leftFrom.get(v.id)!, slotOf.get(v.id)!)} p={v.moving.p} tone={v.moving.kind === 'restart' ? 'warn' : 'flow'} w={6} />)}
       {view.vms.map((v) => {
-        const dest = slotOf.get(v.id);
-        if (!dest) return null;
-        let { x, y } = dest;
-        if (v.moving) {
-          const f = nodePos(v.moving.from);
-          const fx = f.x + nodeW / 2 - vmW / 2;
-          const fy = f.y + vmTop + 4;
-          const p = v.moving.kind === 'restart' ? 1 : v.moving.p;
-          x = fx + (dest.x - fx) * p;
-          y = fy + (dest.y - fy) * p;
-        }
-        return <VmBox key={v.id} x={x} y={y} w={vmW} h={vmH} name={`VM${v.id + 1}`} state={v.state === 'off' ? 'down' : v.state === 'restarting' ? 'warn' : undefined} hl={!!v.moving && v.state === 'running'} />;
+        const at = v.moving ? leftFrom.get(v.id)! : slotOf.get(v.id)!;
+        return (
+          <Snap key={v.id} whole {...nodePos(v.moving ? v.moving.from : v.node)} w={nodeW} h={nodeH} age={view.nodes[v.moving ? v.moving.from : v.node].failed ? failAge : 0}>
+            <VmBox {...at} w={vmW} h={vmH} name={`VM${v.id + 1}`} state={v.state === 'running' ? undefined : 'down'} />
+          </Snap>
+        );
       })}
-      {view.vms
-        .filter((v) => v.moving && v.moving.kind === 'migrate')
-        .slice(0, 4)
-        .map((v) => {
-          const f = nodePos(v.moving!.from);
-          const d = slotOf.get(v.id)!;
-          return <line key={`m${v.id}`} x1={f.x + nodeW / 2} y1={f.y + vmTop + 10} x2={d.x + vmW / 2} y2={d.y + vmH / 2} class="xfer" stroke-dasharray="4 3" />;
-        })}
+     </Camera>
     </svg>
   );
 }

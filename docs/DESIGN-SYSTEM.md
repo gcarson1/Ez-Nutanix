@@ -259,8 +259,7 @@ The one place a large rounded container (8px) is allowed: min-height 21rem, 2rem
 
 ### Diagrams (SVG)
 
-- Square nodes, 1.5px strokes, filled `--ink` for infrastructure, outlined for endpoints, dashed + `--bad-bg` for dead/failed.
-- Wires 1.75px `--text`; success path 3.5px `--good`; cut/failed dashed `--bad`; secondary lines `--line-2`.
+- The explorer's pictures follow decision 79 (flat fills, lines that draw themselves): see `docs/design-tokens.md`.
 - Text in Inter/Mono using CSS variables (`fill: var(--text)`); use a **halo** (`paint-order: stroke; stroke: var(--bg); stroke-width: 4`) behind labels that sit on lines.
 - Size with `viewBox` and `width: 100%`; give wide ones a `.diagram-scroll` with a min-width at phone width.
 - Interaction states (hover thickens stroke; click toggles fail/cut) live in CSS, never inline colors.

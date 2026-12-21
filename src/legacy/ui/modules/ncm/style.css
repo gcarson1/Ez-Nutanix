@@ -1,0 +1,52 @@
+/* Cloud Manager module (prefixes ncm-, ss- self-service, sec- compliance) */
+.diagram text.ncm-ink { fill: var(--ink-fg); }
+.diagram .ncm-band { fill: var(--ink); fill-opacity: 0.28; stroke: var(--ink-fg); stroke-opacity: 0.5; stroke-width: 0.75; }
+.diagram .ncm-fixed { stroke: var(--s2); stroke-width: 1.5; stroke-dasharray: 7 5; }
+.diagram .ncm-cpu { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linejoin: round; }
+.diagram .ncm-cursor { stroke: var(--ink-fg); stroke-width: 1.5; opacity: 0.6; }
+
+.diagram .ss-box { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
+.diagram .ss-box.dashed { fill: none; }
+.diagram .ss-h { font-size: 15px; font-weight: 650; }
+.diagram .ss-arrow { stroke: var(--s2); stroke-width: 1.5; }
+.diagram .ss-arrow.off { stroke-dasharray: 4 4; opacity: 0.4; }
+.diagram .ss-mk { fill: var(--s2); }
+.diagram .ss-dim { opacity: 0.4; }
+.diagram .ss-used { fill: var(--s2); }
+.diagram .ss-over { fill: var(--bad); opacity: 0.45; }
+.diagram .ss-limit { stroke: var(--text); stroke-width: 2; }
+
+.diagram .sec-arc-idle { stroke: var(--s3); }
+.diagram .sec-tile { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; transition: stroke var(--t-fast), fill var(--t-fast); }
+.diagram .sec-tile.scan { stroke: var(--ink); stroke-width: 2; }
+.diagram .sec-tile.ok { stroke: var(--ok); }
+.diagram .sec-tile.bad { fill: var(--bad-bg); stroke: var(--bad); }
+.diagram .sec-tile.warn { fill: var(--warn-bg); stroke: var(--warn); }
+.diagram .sec-tile.fix { fill: var(--flow-bg); stroke: var(--flow); stroke-width: 2; }
+.diagram .sec-tile.changed { stroke: var(--warn); }
+
+.diagram .ncm-spend { fill: none; stroke: var(--text); stroke-width: 2.25; stroke-linejoin: round; }
+.diagram .ncm-spend-dot { fill: var(--text); stroke: var(--bg); stroke-width: 1.5; }
+.diagram .ncm-alone { fill: none; stroke: var(--bad); stroke-width: 1.75; stroke-dasharray: 6 5; }
+.diagram text.ncm-n { fill: var(--bg); font-size: 12px; font-weight: 700; }
+
+
+/* chart frame: light gridlines, leader lines for labels held above the plot */
+.diagram .ncm-grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
+.diagram .ncm-leader { stroke: var(--muted); stroke-width: 1; }
+
+/* Security: a small donut summary beside the findings table */
+.ncm-sec { display: flex; gap: var(--sp-6); align-items: flex-start; }
+.ncm-donut { flex: none; width: 190px; }
+.ncm-find { flex: 1; min-width: 0; }
+.ncm-find caption { text-align: left; font-size: var(--fs-14); font-weight: 600; padding-bottom: var(--sp-2); }
+.ncm-find th[scope='row'] { text-align: left; font-weight: 600; font-size: var(--fs-14); }
+.ncm-find td, .ncm-find th[scope='row'] { padding-right: var(--sp-3); }
+.ncm-find td:nth-child(2), .ncm-find td:nth-child(3) { white-space: nowrap; }
+.ncm-ic { display: inline-flex; vertical-align: -3px; margin-right: 6px; }
+.ncm-ic svg { width: 16px; height: 16px; }
+.ncm-st { font-weight: 600; }
+.ncm-row-open td, .ncm-row-open th { background: var(--bad-bg); }
+.ncm-row-fix td, .ncm-row-fix th { background: var(--flow-bg); }
+@media (max-width: 700px) { .ncm-sec { flex-direction: column; } }
+.ncm-find td:nth-child(3) { padding-right: var(--sp-6); }

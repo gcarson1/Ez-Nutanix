@@ -6,10 +6,11 @@
 import { useMemo } from 'preact/hooks';
 import { useEnum } from '../../../state/route';
 import { CLUSTERS, DOMAINS, consolesToSeeAll, inView, totals, type Console } from '../../../engine/fleet';
+import { Camera, Caption, ride, type Box, type Shot } from '../../components/camera';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
-import { Choice, Kpis, Show, ease, phaseAt, prog } from '../../components/show';
-import './style.css';
+import { Choice, Kpis, Show, phaseAt, prog } from '../../components/show';
+import { Capsule, Fly } from '../../components/trail';
 
 type View = 'pe' | 'pc' | 'fed';
 const VIEWS: readonly View[] = ['pe', 'pc', 'fed'];
@@ -71,19 +72,6 @@ const STRIP_Y = TY + 46;
 const STRIP_H = 24;
 const NODES_Y = TY + 94;
 
-function along(pts: Pt[], f: number): Pt {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  let d = Math.max(0, Math.min(1, f)) * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? Math.min(1, d / seg[i]) : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-}
-
 const poly = (pts: Pt[]) => pts.map((p) => p.join(',')).join(' ');
 
 // ── timeline ──
@@ -105,7 +93,7 @@ interface Timeline {
   starts: number[];
 }
 
-function timeline(v: View): Timeline {
+export function timeline(v: View): Timeline {
   const up = v === 'pe' ? null : 1.6;
   const upEnd = up === null ? 0 : up + UP_GAP * (CLUSTERS.length - 1) + UP_DUR;
   const fed = v === 'fed' ? upEnd + 0.4 : null;
@@ -125,10 +113,10 @@ type Line = { tone: Tone | 'ink'; k: string; text: string };
 const OWN: Line = {
   tone: 'ink',
   k: 'Each cluster runs itself',
-  text: 'Every cluster has Prism Element built in, which manages that one cluster’s nodes, storage and VMs. The dots are nodes reporting in.',
+  text: 'Every cluster has Prism Element built in, which manages that one cluster’s nodes, storage and VMs. The short blue lines are nodes reporting in.',
 };
 
-function lines(v: View): Line[] {
+export function lines(v: View): Line[] {
   const store = `${WARNED.name} (${WARNED.site})`;
   if (v === 'pe')
     return [
@@ -172,43 +160,56 @@ function frameOf(v: View): { x: number; y: number; w: number; h: number; label: 
   return { x: 4, y: 4, w: W - 8, h: FRAME_BOTTOM - 4, label: 'In view from Nutanix Central: every cluster in every region' };
 }
 
+/** The camera goes with the warning, from the cluster that raises it up to the console that hears of it. */
+export function shotsFor(view: View): Shot[] {
+  const tl = timeline(view);
+  const tile = (id: string): Box => ({ x: LAYOUT.xs.get(id)! - 8, y: TY - 8, w: TW + 16, h: TH + 16 });
+  const store = `${WARNED.name} (${WARNED.site})`;
+  const shots: Shot[] = [{ at: 0 }, { at: tl.warn, box: tile(WARNED.id), say: `${store} is filling up.` }];
+  if (view === 'pe') return [...shots, { at: tl.warn + 1.2, box: tile(FOCUS.id), say: `but from ${FOCUS.name} you cannot see it.` }, { at: tl.view }];
+  const up = tl.warn + LOCAL_DUR;
+  const toPc = upPath(WARNED.id, WARNED.domain);
+  const rise = (path: Pt[], a: number, dur: number) => (t: number) => ride(path, prog(t, a, a + dur), 420, 220);
+  const say = view === 'pc' ? 'The warning reaches the Americas Prism Central,' : 'The warning reaches Nutanix Central,';
+  shots.push({ at: up + 0.3, box: rise(toPc, up, UP_DUR), clear: true, say });
+  if (view === 'fed') shots.push({ at: up + UP_DUR + 0.2, box: rise(fedPath(WARNED.domain), up + UP_DUR, FED_DUR), clear: true, say });
+  return [...shots, { at: tl.view }];
+}
+
 function Fleet({ view, t, tl }: { view: View; t: number; tl: Timeline }) {
   const level = LEVEL[view];
   const seen = new Set(inView(level, FOCUS.id).map((c) => c.id));
   const domSeen = (d: string) => view === 'fed' || (view === 'pc' && d === FOCUS.domain);
+  const shots = useMemo(() => shotsFor(view), [view]);
   const warned = t >= tl.warn;
   const frame = frameOf(view);
   const warnAtPc = tl.up === null ? Infinity : tl.warn + LOCAL_DUR + UP_DUR;
   const warnAtNc = tl.fed === null ? Infinity : warnAtPc + FED_DUR;
 
-  // the warning travelling up as far as this console reaches
-  let warnDot: Pt | null = null;
-  if (t >= tl.warn && t < tl.warn + LOCAL_DUR) {
-    const k = ease(prog(t, tl.warn, tl.warn + LOCAL_DUR));
-    warnDot = [cx(WARNED.id), NODES_Y - (NODES_Y - (STRIP_Y + STRIP_H)) * k];
-  } else if (tl.up !== null && t >= tl.warn + LOCAL_DUR && t < warnAtPc) {
-    warnDot = along(upPath(WARNED.id, WARNED.domain), ease(prog(t, tl.warn + LOCAL_DUR, warnAtPc)));
-  } else if (tl.fed !== null && t >= warnAtPc && t < warnAtNc) {
-    warnDot = along(fedPath(WARNED.domain), ease(prog(t, warnAtPc, warnAtNc)));
-  }
-
   const ncCount = DOMAINS.reduce((s, d, i) => s + (t >= fedArrive(tl, i) ? CLUSTERS.filter((c) => c.domain === d.id).length : 0), 0);
 
   return (
     <svg class="diagram cen-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${CLUSTERS.length} clusters in ${DOMAINS.length} regions, each region with its own Prism Central, and Nutanix Central above both. ${frame.label}.`}>
+     <Camera shots={shots} w={W} h={H}>
       {/* what this console sees: a tinted region behind everything else */}
       <rect class={`cen-scope${t >= tl.view ? ' now' : ''}`} x={frame.x} y={frame.y} width={frame.w} height={frame.h} rx={6} />
       {/* links: Prism Central to Nutanix Central */}
-      {DOMAINS.map((d, i) => (
-        <polyline key={d.id} points={poly(fedPath(d.id))} class={`cen-link${view !== 'fed' ? ' off cen-out' : t >= fedArrive(tl, i) ? ' live' : ''}`} />
+      {DOMAINS.map((d) => (
+        <polyline key={d.id} points={poly(fedPath(d.id))} class={`wire${view !== 'fed' ? ' cen-out' : ''}`} />
       ))}
       {/* links: cluster to Prism Central */}
-      {CLUSTERS.map((c, i) => (
-        <polyline key={c.id} points={poly(upPath(c.id, c.domain))} class={`cen-link${view === 'pe' ? ' off cen-out' : t >= upArrive(tl, i) ? ' live' : ''}${view === 'pc' && !domSeen(c.domain) ? ' cen-out' : ''}`} />
+      {CLUSTERS.map((c) => (
+        <polyline key={c.id} points={poly(upPath(c.id, c.domain))} class={`wire${view === 'pe' || (view === 'pc' && !domSeen(c.domain)) ? ' cen-out' : ''}`} />
       ))}
 
+      {/* reports, then the warning, drawing their way up as far as this console reaches */}
+      {tl.up !== null && CLUSTERS.map((c, i) => <Fly key={c.id} t={t} a={tl.up! + i * UP_GAP} b={upArrive(tl, i)} path={upPath(c.id, c.domain)} w={6} o={domSeen(c.domain) ? 1 : 0.38} />)}
+      {tl.fed !== null && DOMAINS.map((d, i) => <Fly key={d.id} t={t} a={tl.fed! + i * FED_GAP} b={fedArrive(tl, i)} path={fedPath(d.id)} />)}
+      {tl.up !== null && <Fly t={t} a={tl.warn + LOCAL_DUR} b={warnAtPc} path={upPath(WARNED.id, WARNED.domain)} tone="warn" />}
+      {tl.fed !== null && <Fly t={t} a={warnAtPc} b={warnAtNc} path={fedPath(WARNED.domain)} tone="warn" />}
+
       {/* Nutanix Central */}
-      <g class={view === 'fed' ? '' : 'cen-out'}>
+      <g class={view === 'fed' ? 'lit' : 'cen-out'}>
         <rect class={`cen-box${view === 'fed' ? ' on' : ''}`} x={W / 2 - NW / 2} y={NY} width={NW} height={NH} />
         <text x={W / 2} y={NY + 24} text-anchor="middle" class="cen-h">
           Nutanix Central
@@ -233,8 +234,8 @@ function Fleet({ view, t, tl }: { view: View; t: number; tl: Timeline }) {
         const k = mine.filter(({ i }) => t >= upArrive(tl, i)).length;
         const hasWarn = d.id === WARNED.domain && t >= warnAtPc;
         return (
-          <g key={d.id} class={on ? '' : 'cen-out'}>
-            <rect class={`cen-box${view !== 'pe' && on ? ' on' : ''}`} x={p.a} y={PY} width={p.b - p.a} height={PH} />
+          <g key={d.id} class={on ? (view === 'pc' ? 'lit' : '') : 'cen-out'}>
+            <rect class={`cen-box${view === 'pc' && on ? ' on' : ''}`} x={p.a} y={PY} width={p.b - p.a} height={PH} />
             <text x={p.mid} y={PY + 23} text-anchor="middle" class="cen-h">
               {d.name}
             </text>
@@ -277,9 +278,10 @@ function Fleet({ view, t, tl }: { view: View; t: number; tl: Timeline }) {
               const off = (n * 0.23 + ci * 0.41) % BEAT;
               const f = ((((t - off) % BEAT) + BEAT) % BEAT) / LOCAL_DUR;
               if (f > 1) return null;
-              const y = NODES_Y - (NODES_Y - (STRIP_Y + STRIP_H)) * ease(f);
-              return <circle key={`b${n}`} class="cen-beat" cx={nodeX(c.id, n) + 6.5} cy={y} r={2.6} />;
+              const x = nodeX(c.id, n) + 6.5;
+              return <Capsule key={`b${n}`} path={[[x, NODES_Y], [x, STRIP_Y + STRIP_H]]} f={f} w={4} />;
             })}
+            {c.id === WARNED.id && <Fly t={t} a={tl.warn} b={tl.warn + LOCAL_DUR} path={[[cx(c.id), NODES_Y], [cx(c.id), STRIP_Y + STRIP_H]]} tone="warn" w={6} />}
             <text x={x + 12} y={TY + TH - 12} class={`${isWarn ? 'warn-fill' : 'ok-fill'} d-fine`} style={{ fontWeight: 600 }}>
               {isWarn ? `⚠ ${c.issue ?? 'Warning'}` : '✓ Healthy'}
             </text>
@@ -287,27 +289,11 @@ function Fleet({ view, t, tl }: { view: View; t: number; tl: Timeline }) {
         );
       })}
 
-      {/* reports travelling up */}
-      {CLUSTERS.map((c, i) => {
-        if (tl.up === null) return null;
-        const a = tl.up + i * UP_GAP;
-        if (t < a || t >= a + UP_DUR) return null;
-        const [x, y] = along(upPath(c.id, c.domain), ease(prog(t, a, a + UP_DUR)));
-        return <circle key={c.id} class={`cen-dot${domSeen(c.domain) ? '' : ' cen-out'}`} cx={x} cy={y} r={5} />;
-      })}
-      {DOMAINS.map((d, i) => {
-        if (tl.fed === null) return null;
-        const a = tl.fed + i * FED_GAP;
-        if (t < a || t >= a + FED_DUR) return null;
-        const [x, y] = along(fedPath(d.id), ease(prog(t, a, a + FED_DUR)));
-        return <circle key={d.id} class="cen-dot" cx={x} cy={y} r={6} />;
-      })}
-      {warnDot && <circle class="cen-warn-dot" cx={warnDot[0]} cy={warnDot[1]} r={7} />}
-
       {/* what this console sees: its label */}
       <text x={frame.x + 2} y={FRAME_BOTTOM + 24} class="cen-scope-t">
         {frame.label}
       </text>
+     </Camera>
     </svg>
   );
 }
@@ -321,12 +307,13 @@ export default function Central() {
   const t = clock.t;
   const phase = phaseAt(tl.starts, t);
   const line = L[phase];
+  const shots = useMemo(() => shotsFor(view), [view]);
   const level = LEVEL[view];
   const tot = totals(inView(level, FOCUS.id));
   const consoles = consolesToSeeAll(level);
   const sawWarning = inView(level, FOCUS.id).some((c) => c.id === WARNED.id);
   const legend = [
-    { color: 'var(--ink-fg)', label: 'Health report' },
+    { color: 'var(--flow)', label: 'Health report' },
     { color: 'var(--warn)', label: 'Warning' },
     ...(view === 'fed' ? [] : [{ color: 'var(--line-2)', label: 'Out of view from this console' }]),
   ];
@@ -348,7 +335,7 @@ export default function Central() {
       foot={
         <>
           <Follow tone={line.tone} k={line.k}>
-            <p>{line.text}</p>
+            <Caption text={line.text} shots={shots} t={t} />
           </Follow>
           <Kpis
             items={[

@@ -2,10 +2,13 @@
 // "Stay on ESXi" builds the stack (ESXi, a CVM per host, one shared datastore), then upgrades one
 // host from Prism. "Convert to AHV later" changes the hypervisor in place, one host at a time.
 // Every product and support claim is checked in docs/facts.md section 8.
+import { Fragment } from 'preact';
 import { useEnum } from '../../../state/route';
+import { Camera, Caption, type Box, type Shot } from '../../components/camera';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Points, Show, ease, phaseAt, prog, type Point } from '../../components/show';
+import { Fly, Stream, type Pt } from '../../components/trail';
 
 type Go = 'stay' | 'conv';
 
@@ -85,6 +88,37 @@ function hostsAt(go: Go, t: number): HostState[] {
   });
 }
 
+const stepText = (go: Go, i: number) => (go === 'conv' ? CONV_CAP(i) : STAY_CAP[i]);
+const host = (i: number): Box => ({ x: nx(i) - 6, y: HOST_Y - 6, w: NW + 12, h: HOST_H + 12 });
+
+/** The camera stays with one host while it changes, then pulls back as the others follow. */
+export function shotsFor(go: Go): Shot[] {
+  if (go === 'conv')
+    return [
+      { at: 0 },
+      { at: CONV[1], box: host(0), say: 'The conversion converts the hosts one at a time, in a rolling fashion.' },
+      { at: CONV[2], say: 'The storage layer runs independently of the hypervisor, so the CVMs and the data on the drives stay where they are.' },
+      { at: CONV[5] + 0.4, box: { x: 0, y: HOST_Y - 6, w: W, h: HOST_H + 12 }, say: 'The cluster now runs AHV,' },
+      { at: CONV[5] + 2.2 },
+    ];
+  return [
+    { at: 0 },
+    // its VMs' lines run over the tops of the hosts, so the first of these two shots takes them all in
+    { at: UP.out + 0.3, box: { x: 0, y: HOST_Y - 30, w: W, h: HOST_H + 36 }, say: 'vMotion moves its VMs off,' },
+    { at: UP.down + 0.8, box: host(1), say: 'the host and its CVM go into maintenance,' },
+    { at: UP.down + 2.2, say: 'and the other CVMs keep serving all the data.' },
+  ];
+}
+
+/** When each step starts and ends, and the words on screen, for the camera's test. */
+export const stepsOf = (go: Go) => paced(go === 'conv' ? CONV : STAY, (go === 'conv' ? CONV_PH : STAY_PH).map((k, i) => [k, stepText(go, i)]));
+export const tour = (go: Go) => ({
+  steps: stepsOf(go),
+  end: go === 'conv' ? CONV_END : STAY_END,
+  text: (t: number) => stepText(go, phaseAt(go === 'conv' ? CONV : STAY, t)),
+  h: H,
+});
+
 function EsxiDiagram({ go, t }: { go: Go; t: number }) {
   const conv = go === 'conv';
   const hosts = hostsAt(go, t);
@@ -95,13 +129,13 @@ function EsxiDiagram({ go, t }: { go: Go; t: number }) {
   const vcGone = conv ? prog(t, CONV[5], CONV[5] + 0.6) : 0;
   const allAhv = hosts.every((h) => h.ahv >= 1);
   const flowing = ds >= 1;
-  // host 2's VMs leave for an upgrade and come back after
-  const away = conv ? 0 : ease(prog(t, UP.out, UP.down)) * (1 - ease(prog(t, UP.back, UP.back + 0.8)));
+  // host 2's VMs leave for an upgrade and come back after: each draws its line first, and appears when it lands
+  const away = !conv && t >= UP.down && t < UP.back + 0.8;
 
   const vms: { key: string; i: number; x: number; dim: boolean }[] = [];
   for (let i = 0; i < 4; i++)
     for (let s = 0; s < 3; s++) {
-      const x = !conv && i === 1 ? slotX(i, s) + (slotX(MOVE_TO[s], 3) - slotX(i, s)) * away : slotX(i, s);
+      const x = !conv && i === 1 ? (away ? slotX(MOVE_TO[s], 3) : slotX(i, s)) : slotX(i, s);
       vms.push({ key: `${i}-${s}`, i, x, dim: conv && hosts[i].maint });
     }
 
@@ -116,6 +150,7 @@ function EsxiDiagram({ go, t }: { go: Go; t: number }) {
           : 'Four ESXi hosts managed by vCenter, each with a Nutanix CVM that owns its drives; the CVMs pool the drives into one datastore. Prism upgrades one host at a time.'
       }
     >
+     <Camera shots={shotsFor(go)} w={W} h={H}>
       {/* management */}
       <g style={{ opacity: 1 - vcGone * 0.65 }}>
         <rect x={0} y={0} width={MG_W} height={MG_H} rx={3} class={vcGone > 0.5 ? 'frame-dash' : 'es-vc'} />
@@ -158,7 +193,7 @@ function EsxiDiagram({ go, t }: { go: Go; t: number }) {
             {cvm > 0 && (
               <g style={{ opacity: cvm }}>
                 <rect x={x + 12} y={HOST_Y + 62} width={IN_W} height={22} class={h.maint && !conv ? 'es-cvm-off' : 'cvm'} />
-                <text x={x + 20} y={HOST_Y + 77} class={`${h.maint && !conv ? 'muted' : 'es-on-ink'} d-sub`}>
+                <text x={x + 20} y={HOST_Y + 77} class={`${h.maint && !conv ? 'muted' : 'on-cvm'} d-sub`}>
                   {h.maint && !conv ? 'CVM · maintenance' : 'Controller VM (CVM)'}
                 </text>
               </g>
@@ -177,19 +212,29 @@ function EsxiDiagram({ go, t }: { go: Go; t: number }) {
             {pass > 0 && (
               <polyline
                 points={`${x + 12 + 4 * 28 - 2},${HOST_Y + 128} ${x + NW - 20},${HOST_Y + 128} ${x + NW - 20},${HOST_Y + 128 - (128 - 73) * pass}`}
-                class="es-pass"
+                class="wire"
               />
             )}
             {pass >= 1 && (
-              <line x1={x + NW - 20} x2={x + 12 + IN_W} y1={HOST_Y + 73} y2={HOST_Y + 73} class="es-pass" />
+              <line x1={x + NW - 20} x2={x + 12 + IN_W} y1={HOST_Y + 73} y2={HOST_Y + 73} class="wire" />
             )}
-            {ds > 0 && <line x1={x + NW / 2} x2={x + NW / 2} y1={HOST_Y + HOST_H} y2={DS_Y} class="es-link" />}
-            {flowing && !h.maint && (
-              <circle cx={x + NW / 2} cy={HOST_Y + HOST_H + (DS_Y - HOST_Y - HOST_H) * ((t * 0.9 + i * 0.31) % 1)} r={4} class="es-io" />
-            )}
+            {ds > 0 && <line x1={x + NW / 2} x2={x + NW / 2} y1={HOST_Y + HOST_H} y2={DS_Y} class="wire" />}
+            {flowing && !h.maint && <Stream path={[[x + NW / 2, HOST_Y + HOST_H], [x + NW / 2, DS_Y]]} t={t + i * 0.9} w={6} n={1} />}
           </g>
         );
       })}
+      {!conv &&
+        MOVE_TO.map((host, s) => {
+          const [a, b] = [slotX(1, s) + VMW / 2, slotX(host, 3) + VMW / 2];
+          const lane = HOST_Y - 5 - s * 6;
+          const path: Pt[] = [[a, HOST_Y + 30], [a, lane], [b, lane], [b, HOST_Y + 30]];
+          return (
+            <Fragment key={s}>
+              <Fly t={t} a={UP.out} b={UP.down} path={path} w={4} end={UP.down + 0.8} />
+              <Fly t={t} a={UP.back} b={UP.back + 0.8} path={path.slice().reverse()} w={4} end={UP.back + 1.6} />
+            </Fragment>
+          );
+        })}
       {vms.map((v) => {
         const k = conv ? 1 : prog(t, 0.3 + v.i * 0.3, 0.8 + v.i * 0.3);
         return (
@@ -205,7 +250,7 @@ function EsxiDiagram({ go, t }: { go: Go; t: number }) {
       {/* datastore */}
       {ds > 0 ? (
         <g>
-          <rect x={0} y={DS_Y} width={W * ds} height={DS_H} class="ink-soft" stroke="var(--ink-line)" />
+          <rect x={0} y={DS_Y} width={W * ds} height={DS_H} class="ink-soft" />
           <text x={12} y={DS_Y + 17} class="es-ink d-label">
             {conv ? 'Same datastore, same data on the same drives' : 'One datastore across all four hosts’ drives, mounted over NFS'}
           </text>
@@ -213,6 +258,7 @@ function EsxiDiagram({ go, t }: { go: Go; t: number }) {
       ) : (
         <rect x={0} y={DS_Y} width={W} height={DS_H} class="frame" />
       )}
+     </Camera>
     </svg>
   );
 }
@@ -221,7 +267,7 @@ export default function EsxiOnNutanix() {
   const [go, setGo] = useEnum<Go>('go', 'stay', ['stay', 'conv']);
   const conv = go === 'conv';
   const stops = conv ? CONV : STAY;
-  const steps = paced(stops, (conv ? CONV_PH : STAY_PH).map((k, i) => [k, conv ? CONV_CAP(i) : STAY_CAP[i]]));
+  const steps = stepsOf(go);
   const clock = useClock({ rate: 1, duration: conv ? CONV_END : STAY_END, keys: true, poster: conv ? CONV_END : STAY_END, steps });
   useRestartOn(clock, [go]);
   const t = clock.t;
@@ -252,7 +298,7 @@ export default function EsxiOnNutanix() {
       foot={
         <>
           <Follow tone={tone} k={name}>
-            <p>{conv ? CONV_CAP(phase) : STAY_CAP[phase]}</p>
+            <Caption text={stepText(go, phase)} shots={shotsFor(go)} t={t} />
           </Follow>
           <Kpis
             items={
@@ -275,9 +321,10 @@ export default function EsxiOnNutanix() {
       </div>
       <Legend
         items={[
-          { color: 'var(--ink)', label: conv ? 'Controller VM (CVM) and AHV' : 'Controller VM (CVM), which owns the drives' },
-          { color: 'var(--flow)', label: 'Storage traffic' },
-          { color: 'var(--line-2)', label: 'Drives passed through to the CVM', dashed: true },
+          { color: 'var(--part-cvm)', label: 'Controller VM (CVM), which owns the drives' },
+          ...(conv ? [{ color: 'var(--ink)', label: 'AHV' }] : []),
+          { color: 'var(--flow)', label: conv ? 'Storage traffic' : 'Storage traffic · VM moving' },
+          { color: 'var(--line-2)', label: 'Drives passed through to the CVM' },
           { color: 'var(--warn)', label: conv ? 'Host converting' : 'Host being upgraded' },
         ]}
       />

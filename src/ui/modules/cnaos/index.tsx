@@ -6,9 +6,9 @@
 import { useEnum } from '../../../state/route';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
-import { Choice, Kpis, Points, Show, ease, flowDots, phaseAt, prog, type Point } from '../../components/show';
+import { Choice, Kpis, Points, Show, ease, phaseAt, prog, type Point } from '../../components/show';
+import { Fly, Snap, Stream, landing } from '../../components/trail';
 import { NKP_METAL } from '../../../content/status';
-import './style.css';
 
 type On = 'eks' | 'metal';
 
@@ -26,10 +26,10 @@ const SNAP_IN = P[3] + 0.3;
 const CHIP_IN = [P[3] + 0.9, P[3] + 1.4];
 const NOTE_IN = P[3] + 1.9;
 const REGION_IN = P[4] + 0.1;
-const REPL = [P[4] + 0.4, P[4] + 1.8];
+const REPL_AT = P[4] + 0.4;
 const COPY_IN = P[4] + 1.2;
 const DC_IN = P[4] + 1.8;
-const DC_FLOW = [P[4] + 2.0, P[4] + 3.2];
+const DC_FLOW = P[4] + 2.0;
 
 const SITE: Record<On, { cluster: string; worker: string; kind: string; vol: string; dcLine: string; regionHead: string; regionSub: string; regionFoot: string; drHead: string }> = {
   eks: {
@@ -129,7 +129,10 @@ const wx = (i: number) => PAD + i * (NW + WG);
 const vx = (w: number, v: number) => wx(w) + 12 + v * (VW + 8);
 const tx = (w: number, v: number, s: number) => vx(w, v) + 8 + s * 20;
 const TY = VOL_Y + 24;
-const AOS_CY = AOS_Y + AOS_H / 2;
+/** Copies cross between workers in the gap under the AOS pods, clear of their labels. */
+const LANE = (AOS_Y + AOS_H + VOL_Y) / 2;
+/** A pod that restarts elsewhere goes through the gap above them. */
+const POD_LANE = (POD_Y + POD_H + AOS_Y) / 2;
 
 const PODS: { label: string; w: number }[][] = [
   [
@@ -160,7 +163,8 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
   const fail = prog(t, FAIL, FAIL + 0.4);
   const dbHl = t >= P[1] && fail === 0;
   const pv = prog(t, PV_IN, PV_IN + 0.3);
-  const restart = prog(t, RESTART, RESTART + 0.6);
+  const restart = t >= RESTART + 0.7; // its line lands first
+  const broken = { whole: true, x: wx(0), y: WY, w: NW, h: WH, age: t - FAIL };
   const ready = t >= READY;
   const outline = prog(t, OUTLINE, OUTLINE + 0.4);
   const snap = prog(t, SNAP_IN, SNAP_IN + 0.4);
@@ -193,18 +197,21 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
         const x = wx(w);
         return (
           <g key={w} style={{ opacity: k }}>
-            <rect x={x} y={WY} width={NW} height={WH} class={`node-box${down ? ' down' : ''}`} />
+            <Snap {...broken} age={down ? broken.age : 0}>
+              <rect x={x} y={WY} width={NW} height={WH} class={`node-box${down ? ' down' : ''}`} />
+            </Snap>
             <text class="d-label" x={x + 12} y={WY + 20} style={{ fontWeight: 600 }}>
               {s.worker} {w + 1}
             </text>
             <text x={x + NW - 12} y={WY + 20} text-anchor="end" class={`${down ? 'cn-bad' : 'mono muted'} d-sub`}>
               {down ? 'failed' : s.kind}
             </text>
+           <Snap {...broken} age={down ? broken.age : 0}>
             {PODS[w].map((p, j) => {
               const db = w === 0 && j === 0;
               const cls = down ? 'vm failed' : db && dbHl ? 'vm hl' : 'vm';
               return (
-                <g key={j}>
+                <g key={j} class={!down && db && dbHl ? 'lit' : undefined}>
                   <rect x={podX(w, j)} y={POD_Y} width={p.w} height={POD_H} rx={3} class={cls} />
                   <text x={podX(w, j) + p.w / 2} y={POD_Y + 17} text-anchor="middle" class={`${db ? '' : 'muted '}d-sub`} style={{ fontWeight: db ? 600 : 400 }}>
                     {p.label}
@@ -233,6 +240,7 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
                 </text>
               </g>
             ))}
+           </Snap>
           </g>
         );
       })}
@@ -249,25 +257,34 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
         const snapped = chips[1] > 0;
         return (
           <g key={k}>
-            {first > 0 && <rect x={tx(...b.p)} y={TY} width={TS} height={TS} class="tile-local" style={{ opacity: first * dim }} />}
+            {first > 0 && (
+              <Snap {...broken}>
+                <rect x={tx(...b.p)} y={TY} width={TS} height={TS} class="tile-local" style={{ opacity: first * dim }} />
+              </Snap>
+            )}
             {second > 0 && <rect x={tx(...b.c)} y={TY} width={TS} height={TS} class="tile-rep" style={{ opacity: second }} />}
             {snapped && <rect x={tx(...b.c) - 3} y={TY - 3} width={TS + 6} height={TS + 6} class="cn-snap" style={{ opacity: chips[1] }} />}
           </g>
         );
       })}
-      {BLOCKS.map((b, k) => {
-        const a = WRITE[k];
-        if (t >= a && t < a + 0.3) return <circle key={k} cx={DB_CX} cy={POD_Y + POD_H + (AOS_CY - POD_Y - POD_H) * prog(t, a, a + 0.3)} r={4.5} class="cn-io" />;
-        if (t >= a + 0.3 && t < a + 0.8) {
-          const to = tx(...b.c) + TS / 2;
-          return <circle key={k} cx={DB_CX + (to - DB_CX) * ease(prog(t, a + 0.3, a + 0.8))} cy={AOS_CY} r={4.5} class="cn-io" />;
-        }
-        return null;
-      })}
+      {t < FAIL &&
+        BLOCKS.map((b, k) => {
+          const a = WRITE[k];
+          const at = AOS_Y + AOS_H;
+          const [near, far] = [tx(...b.p) + TS / 2, tx(...b.c) + TS / 2];
+          return (
+            <g key={k}>
+              <Fly t={t} a={a} b={a + 0.3} path={[[DB_CX, POD_Y + POD_H], [DB_CX, AOS_Y]]} w={6} head={false} />
+              <Fly t={t} a={a + 0.3} b={a + 0.5} path={[[near, at], [near, VOL_Y]]} w={6} head={false} />
+              <Fly t={t} a={a + 0.3} b={a + 0.8} path={[[DB_CX, at], [DB_CX, LANE], [far, LANE], [far, VOL_Y]]} w={6} />
+            </g>
+          );
+        })}
 
       {/* after the failure: the database pod restarts on worker 3 and reads the surviving copies */}
-      {restart > 0 && (
-        <g style={{ opacity: restart }}>
+      <Fly t={t} a={RESTART} b={RESTART + 0.7} end={READY} path={[[DB_CX, POD_Y + POD_H], [DB_CX, POD_LANE], [NEW_DB_X + NEW_DB_W / 2, POD_LANE], [NEW_DB_X + NEW_DB_W / 2, POD_Y + POD_H]]} tone="warn" w={6} />
+      {restart && (
+        <g class={ready ? 'lit' : undefined} transform={landing(NEW_DB_X + NEW_DB_W / 2, POD_Y + POD_H / 2, t - RESTART - 0.7)}>
           <rect x={NEW_DB_X} y={POD_Y} width={NEW_DB_W} height={POD_H} class={ready ? 'vm hl' : 'vm restart'} />
           <text class="d-sub" x={NEW_DB_X + NEW_DB_W / 2} y={POD_Y + 17} text-anchor="middle" style={{ fontWeight: 600 }}>
             Database
@@ -275,13 +292,7 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
           {ready && <line x1={NEW_DB_X + NEW_DB_W / 2} x2={NEW_DB_X + NEW_DB_W / 2} y1={POD_Y + POD_H} y2={AOS_Y} class="cn-link" />}
         </g>
       )}
-      {ready &&
-        t < P[3] &&
-        (() => {
-          const x0 = wx(1) + NW / 2;
-          const x1 = NEW_DB_X + NEW_DB_W / 2;
-          return flowDots(t - READY, Math.abs(x1 - x0), 2).map((f, k) => <circle key={k} cx={x0 + (x1 - x0) * f} cy={AOS_CY} r={4.5} class="cn-io" />);
-        })()}
+      {ready && t < P[3] && <Stream path={[[tx(...BLOCKS[0].c) + TS / 2, VOL_Y], [tx(...BLOCKS[0].c) + TS / 2, LANE], [NEW_DB_X + NEW_DB_W / 2, LANE], [NEW_DB_X + NEW_DB_W / 2, AOS_Y + AOS_H]]} t={t - READY} w={6} />}
 
       {/* NDK snapshots the app: its Kubernetes resources and its volume data */}
       {outline > 0 && <rect x={NEW_DB_X - 4} y={POD_Y - 4} width={NEW_DB_W + 8} height={POD_H + 8} rx={4} class="cn-snap" style={{ opacity: outline }} />}
@@ -295,7 +306,7 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
             { x: PAD + 168, w: 156, label: 'Kubernetes resources' },
             { x: PAD + 350, w: 112, label: 'Volume data' },
           ].map((c, i) => (
-            <g key={c.label} style={{ opacity: chips[i] }}>
+            <g key={c.label} class="lit" style={{ opacity: chips[i] }}>
               <rect x={c.x} y={SNAP_Y + 9} width={c.w} height={26} class="vm hl" />
               <text class="d-sub" x={c.x + c.w / 2} y={SNAP_Y + 26} text-anchor="middle" style={{ fontWeight: 600 }}>
                 {c.label}
@@ -313,31 +324,19 @@ function CnDiagram({ on, t }: { on: On; t: number }) {
 
       {/* DR sites */}
       <DrBox y={DC_Y} k={dc} warn={metal} head="Your data center" sub="NKP on Nutanix (AHV)" foot={s.dcLine} />
-      <DrBox y={RG_Y} k={region} warn={metal} head={s.regionHead} sub={s.regionSub} foot={s.regionFoot} sel={!metal && t >= REPL[0] && t < DC_IN} />
-      {region > 0 && <line x1={CW - PAD} x2={DR_X} y1={LINK_Y} y2={LINK_Y} class={`cn-link${metal ? ' warn' : ''}`} style={{ opacity: region }} />}
+      <DrBox y={RG_Y} k={region} warn={metal} head={s.regionHead} sub={s.regionSub} foot={s.regionFoot} sel={!metal && t >= REPL_AT && t < COPY_IN} />
+      {region > 0 && <line x1={CW - PAD} x2={DR_X} y1={LINK_Y} y2={LINK_Y} class="wire" style={{ opacity: region }} />}
+      <Fly t={t} a={REPL_AT} b={COPY_IN + 0.3} path={[[CW - PAD, LINK_Y], [DR_X, LINK_Y]]} tone={metal ? 'warn' : 'flow'} />
       {copy > 0 && (
-        <g style={{ opacity: copy }}>
+        <g class="lit" style={{ opacity: copy }}>
           <rect x={DR_X + 14} y={LINK_Y - 13} width={150} height={26} class="vm hl" />
           <text class="d-sub" x={DR_X + 89} y={LINK_Y + 4} text-anchor="middle" style={{ fontWeight: 600 }}>
             App snapshot copy
           </text>
         </g>
       )}
-      {t >= REPL[0] &&
-        t < REPL[1] &&
-        (() => {
-          const x0 = CW - PAD - 150;
-          const x1 = DR_X + 40;
-          return flowDots(t - REPL[0], Math.abs(x1 - x0), 2).map((f, k) => <circle key={k} cx={x0 + (x1 - x0) * f} cy={LINK_Y} r={4.5} class={`cn-io${metal ? ' warn' : ''}`} />);
-        })()}
-      {dc > 0 && <line x1={wx(2) + NW} x2={DR_X} y1={LINK2_Y} y2={LINK2_Y} class={`cn-link${metal ? ' warn' : ''}`} stroke-dasharray="5 4" style={{ opacity: dc }} />}
-      {t >= DC_FLOW[0] &&
-        t < DC_FLOW[1] &&
-        (() => {
-          const x0 = DR_X + 30;
-          const x1 = wx(2) + NW - 30;
-          return flowDots(t - DC_FLOW[0], Math.abs(x1 - x0), 2).map((f, k) => <circle key={k} cx={x0 + (x1 - x0) * f} cy={LINK2_Y} r={4.5} class={`cn-io${metal ? ' warn' : ''}`} />);
-        })()}
+      {dc > 0 && <line x1={wx(2) + NW} x2={DR_X} y1={LINK2_Y} y2={LINK2_Y} class="wire" style={{ opacity: dc }} />}
+      <Fly t={t} a={DC_FLOW} b={DC_FLOW + 0.9} path={[[DR_X, LINK2_Y], [wx(2) + NW, LINK2_Y]]} tone={metal ? 'warn' : 'flow'} />
     </svg>
   );
 }
@@ -346,7 +345,7 @@ function DrBox({ y, k, warn, head, sub, foot, sel }: { y: number; k: number; war
   const on = k > 0;
   const txt = on ? '' : 'faint ';
   return (
-    <g>
+    <g class={on && !warn && sel ? 'lit' : undefined}>
       <rect x={DR_X} y={y} width={DR_W} height={BOX_H} class={on ? `node-box${warn ? ' warn' : sel ? ' sel' : ''}` : 'frame-dash'} rx={6} />
       <text x={DR_X + 14} y={y + 22} class={`${txt}d-label`} style={{ fontWeight: 600 }}>
         {head}
@@ -414,7 +413,7 @@ export default function Cnaos() {
           { color: 'var(--ink)', label: 'AOS pod and first copy' },
           { color: 'var(--s2)', label: 'Second copy (RF2)' },
           { color: 'var(--flow)', label: 'Writes, reads and replication' },
-          ...(metal ? [{ color: 'var(--warn)', label: 'Planned, not available', dashed: true }] : []),
+          ...(metal ? [{ color: 'var(--warn)', label: 'Planned, not available' }] : []),
         ]}
       />
       <PlayBar

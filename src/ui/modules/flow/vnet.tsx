@@ -5,6 +5,7 @@ import { useEnum } from '../../../state/route';
 import { brisk, paced, readSecs, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar } from '../../components/controls';
 import { Choice, Kpis, Show, ease, prog, type KpiItem } from '../../components/show';
+import { Trail } from '../../components/trail';
 
 type Preset = 'vpc' | 'nat' | 'fip';
 type Pt = { x: number; y: number };
@@ -137,13 +138,12 @@ function Packet({ p, addr, wrap, swapped }: { p: Pt; addr: string; wrap?: string
     const ew = Math.max(pw, wrap.length * 6.1) + 18;
     return (
       <g aria-hidden="true">
-        <rect class="fl-pbg" x={p.x - ew / 2} y={p.y - 25} width={ew} height={50} />
         <rect class={`fl-wrap${wrap.endsWith('VPC B') ? ' b' : ''}`} x={p.x - ew / 2} y={p.y - 25} width={ew} height={50} />
-        <text x={p.x} y={p.y - 9} text-anchor="middle" class="fl-wrap-t d-fine">
+        <text x={p.x} y={p.y - 9} text-anchor="middle" class={`fl-wrap-t d-fine${wrap.endsWith('VPC B') ? ' b' : ''}`}>
           {wrap}
         </text>
         <rect class="fl-pkt" x={p.x - pw / 2} y={p.y - 1} width={pw} height={20} />
-        <text x={p.x} y={p.y + 13} text-anchor="middle" class="mono d-sub">
+        <text x={p.x} y={p.y + 13} text-anchor="middle" class="mono d-sub fl-pkt-t">
           {addr}
         </text>
       </g>
@@ -151,9 +151,8 @@ function Packet({ p, addr, wrap, swapped }: { p: Pt; addr: string; wrap?: string
   }
   return (
     <g aria-hidden="true">
-      <rect class="fl-pbg" x={p.x - pw / 2} y={p.y - 11} width={pw} height={22} />
       <rect class={`fl-pkt${swapped ? ' swap' : ''}`} x={p.x - pw / 2} y={p.y - 11} width={pw} height={22} />
-      <text x={p.x} y={p.y + 4} text-anchor="middle" class="mono d-sub" style={{ fontWeight: swapped ? 600 : 400 }}>
+      <text x={p.x} y={p.y + 4} text-anchor="middle" class="mono d-sub fl-pkt-t" style={{ fontWeight: swapped ? 600 : 400 }}>
         {addr}
       </text>
     </g>
@@ -204,7 +203,7 @@ export function VNet() {
       <div class="diagram-scroll">
         <svg class="diagram fl-net" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Two hosts running VMs in two private networks, VPC A and VPC B, over one physical network. ${hop.k}: ${hop.text}`}>
           {/* physical network and the way out */}
-          <rect class="bg3" x={16} y={BAR_Y - 15} width={680} height={30} stroke="var(--line-2)" />
+          <rect class="fl-bar" x={16} y={BAR_Y - 15} width={680} height={30} rx={4} />
           <text class="d-label" x={16} y={BAR_Y + 46} style={{ fontWeight: 600 }}>
             Physical network
           </text>
@@ -212,9 +211,9 @@ export function VNet() {
             only ever sees host-to-host traffic
           </text>
           {HOST_X.map((_, h) => (
-            <line key={h} x1={hostC(h).x} x2={hostC(h).x} y1={SW_Y + 40} y2={BAR_Y - 15} class="line" stroke-width={2} />
+            <line key={h} x1={hostC(h).x} x2={hostC(h).x} y1={SW_Y + 40} y2={BAR_Y - 15} class="wire" />
           ))}
-          <polyline points={toNet.map((p) => `${p.x},${p.y}`).join(' ')} class="fl-extline" />
+          <polyline points={toNet.map((p) => `${p.x},${p.y}`).join(' ')} class="wire" />
           <text x={712} y={SW_C + 20} class="muted d-sub">
             External network (VLAN)
           </text>
@@ -251,7 +250,8 @@ export function VNet() {
             const x = vmX(v.id);
             return (
               <g key={v.id}>
-                <rect class={`fl-vpc ${v.vpc === 'A' ? 'a' : 'b'}${got === v.id ? ' got' : ''}`} x={x} y={VM_Y} width={VM_W} height={VM_H} />
+                <rect class={`fl-vpc ${v.vpc === 'A' ? 'a' : 'b'}${got === v.id ? ' got' : ''}`} x={x} y={VM_Y} width={VM_W} height={VM_H} rx={5} />
+                <rect class={`fl-vpc-k ${v.vpc === 'A' ? 'a' : 'b'}`} x={x + VM_W - 20} y={VM_Y + 12} width={10} height={10} rx={3} />
                 <text class="d-label" x={x + 12} y={VM_Y + 22} style={{ fontWeight: 600 }}>
                   {v.name} · VPC {v.vpc}
                 </text>
@@ -268,15 +268,15 @@ export function VNet() {
           })}
 
           {/* route and packet */}
-          {P.hops.map((h, k) => h.pts.length > 1 && <polyline key={k} points={h.pts.map((p) => `${p.x},${p.y}`).join(' ')} class="fl-route" />)}
-          {hop.pts.length > 1 && <polyline points={hop.pts.map((p) => `${p.x},${p.y}`).join(' ')} class="fl-hop" />}
+          {P.hops.map((h, k) => h.pts.length > 1 && <polyline key={k} points={h.pts.map((p) => `${p.x},${p.y}`).join(' ')} class="wire" />)}
+          {hop.pts.length > 1 && <Trail path={hop.pts.map((p) => [p.x, p.y] as const)} p={Math.max(1e-3, ease(prog(local, 0, MOVE)))} head={false} />}
           <Packet p={pos} addr={addr} wrap={hop.wrap} swapped={swapped} />
         </svg>
       </div>
       <Legend
         items={[
           { color: 'var(--ink)', label: 'VPC A' },
-          { color: 'var(--flow)', label: 'VPC B' },
+          { color: 'var(--flow-alt)', label: 'VPC B' },
           { color: 'var(--flow)', label: 'Path of the packet' },
           ...(preset !== 'vpc' ? [{ color: 'var(--warn)', label: 'Address swapped' }] : []),
         ]}

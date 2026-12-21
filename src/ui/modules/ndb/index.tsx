@@ -7,7 +7,7 @@ import { lastCaptured, logCatchups, patchDowntime, planRecovery, snapshots, type
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, ease, phaseAt, prog, Tabs } from '../../components/show';
-import './style.css';
+import { Fly, Stream, type Pt } from '../../components/trail';
 
 const W = 960;
 type Line = { tone: Tone | 'ink'; k: string; text: string };
@@ -23,20 +23,6 @@ function Cylinder({ x, y, w, h, cls }: { x: number; y: number; w: number; h: num
   );
 }
 
-/** The point a fraction f of the way along a polyline. */
-function along(pts: [number, number][], f: number): [number, number] {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  let d = Math.max(0, Math.min(1, f)) * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? Math.min(1, d / seg[i]) : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-}
-const poly = (pts: [number, number][]) => pts.map((p) => p.join(',')).join(' ');
 
 // ── Time Machine ──
 const DAY = 1440;
@@ -130,7 +116,7 @@ function TimeMachine() {
         <svg class="diagram" viewBox={`0 0 ${W} 300`} role="img" aria-label={`Seven days of daily snapshots and transaction logs. A table is dropped on ${fmtT(MISTAKE)}; the database is rebuilt at ${fmtT(TARGET)} from the ${fmtT(BASE)} snapshot plus logs, ${clone ? 'as a clone beside production' : 'by rolling production back'}.`}>
           {DOW.map((d, i) => (
             <g key={d}>
-              <line x1={sx(i * DAY)} x2={sx(i * DAY)} y1={34} y2={176} class="line" stroke-dasharray="2 4" />
+              <line x1={sx(i * DAY)} x2={sx(i * DAY)} y1={34} y2={176} class="line" />
               <text x={sx(i * DAY + DAY / 2)} y={194} text-anchor="middle" class="muted d-sub">
                 {d}
               </text>
@@ -189,9 +175,9 @@ function TimeMachine() {
             </text>
           </g>
           {clone && ph >= 3 && (
-            <g style={{ opacity: ph >= 4 ? 0.4 + 0.6 * result : 0.5 }}>
-              <rect x={500} y={228} width={440} height={60} class={`node-box${ph >= 4 ? ' sel' : ''}`} stroke-dasharray={ph >= 4 ? undefined : '5 4'} />
-              <Cylinder x={514} y={240} w={30} h={36} cls={ph >= 4 ? 'ndb-db on' : 'ndb-db'} />
+            <g class={ph >= 4 ? 'lit' : undefined} style={{ opacity: ph >= 4 ? 0.4 + 0.6 * result : 0.5 }}>
+              <rect x={500} y={228} width={440} height={60} class={`node-box${ph >= 4 ? ' sel' : ''}`} />
+              <Cylinder x={514} y={240} w={30} h={36} cls="ndb-db" />
               <text class="d-title" x={558} y={252} style={{ fontWeight: 600 }}>
                 Test clone at {fmtT(TARGET)}
               </text>
@@ -252,12 +238,11 @@ function Provisioning() {
   const vmX = (i: number) => CX + (CWID - (n * VW + (n - 1) * 20)) / 2 + i * (VW + 20);
   const VY = 62;
   const VH = 150;
-  const reqIn = ease(prog(t, 0.1, 0.8));
   const vmIn = (i: number) => prog(t, PV_PH[1] + 0.4 + i * 0.3, PV_PH[1] + 1 + i * 0.3);
   const dbIn = (i: number) => t >= PV_PH[2] + 0.3 + i * 0.3;
   const tmIn = t >= PV_PH[3] + 0.4;
   const back = prog(t, PV_PH[4], PV_PH[4] + 1);
-  const BACK: [number, number][] = [
+  const BACK: Pt[] = [
     [CX, 262],
     [88, 262],
     [88, 164],
@@ -284,6 +269,7 @@ function Provisioning() {
     >
       <div class="diagram-scroll">
         <svg class="diagram" viewBox={`0 0 ${W} 280`} role="img" aria-label="One request becomes a high-availability PostgreSQL cluster, built from shared profiles and protected by Time Machine.">
+          <g class={back >= 1 ? 'lit' : undefined}>
           <rect x={8} y={96} width={160} height={66} class={`node-box${back >= 1 ? ' sel' : ''}`} />
           <text class="d-title" x={22} y={122} style={{ fontWeight: 600 }}>
             Developer or DBA
@@ -291,6 +277,7 @@ function Provisioning() {
           <text x={22} y={142} class={`${`ndb-st ${back >= 1 ? 'ok' : 'muted'}`} d-sub`} style={{ fontWeight: back >= 1 ? 600 : 400 }}>
             {back >= 1 ? '✓ has a database' : 'asks for a database'}
           </text>
+          </g>
 
           <text x={PX} y={40} class="muted d-fine">
             Profiles, defined once
@@ -298,7 +285,7 @@ function Provisioning() {
           {PROFILES.map((p, i) => {
             const on = t >= 0.5 + i * 0.2 && ph < 3;
             return (
-              <g key={p.t}>
+              <g key={p.t} class={on ? 'lit' : undefined}>
                 <rect x={PX} y={cardY(i)} width={PW} height={42} class={`ndb-card${on ? ' on' : ''}`} />
                 <text class="d-label" x={PX + 12} y={cardY(i) + 18} style={{ fontWeight: 600 }}>
                   {p.t}
@@ -320,7 +307,7 @@ function Provisioning() {
             const role = i === 0 ? 'Primary' : 'Standby';
             return (
               <g key={i} style={{ opacity: f > 0 ? 0.3 + 0.7 * f : 0 }}>
-                <rect x={x} y={VY} width={VW} height={VH} class={`vm${f >= 1 ? ' hl' : ''}`} stroke-dasharray={f >= 1 ? undefined : '5 4'} />
+                <rect x={x} y={VY} width={VW} height={VH} class="node-box" />
                 <text class="d-label" x={x + 12} y={VY + 22} style={{ fontWeight: 600 }}>
                   {role}
                 </text>
@@ -334,15 +321,8 @@ function Provisioning() {
               </g>
             );
           })}
-          {t >= PV_PH[2] + 1 &&
-            [1, 2].map((i) => (
-              <path key={i} d={`M${vmX(i - 1) + VW} ${VY + 80} H${vmX(i)}`} class="ndb-rep" marker-end="url(#ndb-ar)" />
-            ))}
-          <defs>
-            <marker id="ndb-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-              <path d="M0 0 L10 5 L0 10 z" class="ndb-mk" />
-            </marker>
-          </defs>
+          {/* between the databases, so it reads as one copy following the other */}
+          {t >= PV_PH[2] + 1 && [1, 2].map((i) => <Stream key={i} path={[[vmX(i - 1) + VW / 2 + 22, VY + 80], [vmX(i) + VW / 2 - 22, VY + 80]]} t={t} tone="alt" />)}
           {tmIn && (
             <g>
               <rect x={CX + 20} y={VY + VH + 14} width={CWID - 40} height={30} class="ndb-tm" />
@@ -354,22 +334,18 @@ function Provisioning() {
           )}
 
           {/* request travelling to the profiles, profiles to the cluster, details back */}
-          {ph === 0 && reqIn < 1 && <circle cx={168 + (PX - 168) * reqIn} cy={129} r={6} class="ndb-dot" />}
-          {ph === 1 &&
-            PROFILES.map((_, i) => {
-              const k = ease(prog(t, PV_PH[1] + i * 0.15, PV_PH[1] + 0.8 + i * 0.15));
-              if (k <= 0 || k >= 1) return null;
-              return <circle key={i} cx={PX + PW + (vmX(0) - PX - PW) * k} cy={cardY(i) + 21 + (VY + 75 - cardY(i) - 21) * k} r={5} class="ndb-dot" />;
-            })}
-          {back > 0 && <polyline points={poly(BACK)} class="ndb-back" />}
-          {back > 0 && back < 1 && <circle cx={along(BACK, ease(back))[0]} cy={along(BACK, ease(back))[1]} r={6} class="ndb-dot ok" />}
+          <Fly t={t} a={0.1} b={0.8} path={[[168, 129], [PX, 129]]} />
+          {PROFILES.map((p, i) => (
+            <Fly key={p.t} t={t} a={PV_PH[1] + i * 0.15} b={PV_PH[1] + 0.8 + i * 0.15} path={[[PX + PW, cardY(i) + 21], [(PX + PW + CX) / 2, cardY(i) + 21], [(PX + PW + CX) / 2, VY + 75], [vmX(0), VY + 75]]} />
+          ))}
+          <Fly t={t} a={PV_PH[4]} b={PV_PH[4] + 1} path={BACK} tone="ok" />
         </svg>
       </div>
       <Legend
         items={[
-          { color: 'var(--ink)', label: 'Request and profile settings' },
-          { color: 'var(--flow)', label: 'Standby follows every change' },
-          { color: 'var(--ok)', dashed: true, label: 'Connection details back to the requester' },
+          { color: 'var(--flow)', label: 'Request and profile settings' },
+          { color: 'var(--flow-alt)', label: 'Standby follows every change' },
+          { color: 'var(--ok)', label: 'Connection details back to the requester' },
         ]}
       />
       <PlayBar
@@ -442,6 +418,7 @@ function Patching() {
     >
       <div class="diagram-scroll">
         <svg class="diagram" viewBox={`0 0 ${W} 270`} role="img" aria-label="A software profile moves from version 1 to version 2 and four databases built from it are patched: HA databases one member at a time, single instances with a short restart.">
+          <g class={v2 && t < 1.6 ? 'lit' : undefined}>
           <rect x={8} y={84} width={190} height={100} class={`ndb-card${v2 && t < 1.6 ? ' on' : ''}`} />
           <text class="d-title" x={22} y={110} style={{ fontWeight: 600 }}>
             Software profile
@@ -452,25 +429,25 @@ function Patching() {
           <text x={22} y={170} class="muted d-fine">
             OS and database patches
           </text>
+          </g>
           {FLEET.map((db, i) => {
             const x = gx(i);
             const wins = patchWindows(db);
             const isDone = done(db);
             const busy = wins.some(([s, e]) => t >= s && t < e);
             const restarting = !db.ha && busy;
-            const wire: [number, number][] = [
+            const wire: Pt[] = [
               [198, 134],
               [224, 134],
               [224, 14],
               [x + GW / 2, 14],
               [x + GW / 2, 30],
             ];
-            const k = ease(prog(t, PT_PH[1], START));
             const status = isDone ? { w: '✓ on v2', c: 'ok' } : restarting ? { w: 'restarting', c: 'warn' } : busy || (db.ha && t >= START) ? { w: 'online · rolling', c: 'ok' } : { w: 'v1 · patch due', c: 'warn' };
             return (
               <g key={db.name}>
-                <polyline points={poly(wire)} class={`ndb-wire${isDone ? ' done' : ''}`} />
-                {k > 0 && k < 1 && <circle cx={along(wire, k)[0]} cy={along(wire, k)[1]} r={5} class="ndb-dot" />}
+                <polyline points={wire.map((p) => p.join()).join(' ')} class="wire" />
+                <Fly t={t} a={PT_PH[1]} b={START} path={wire} />
                 <rect x={x} y={30} width={GW} height={210} class={`node-box${restarting ? ' warn' : ''}`} />
                 <text x={x + 12} y={52} class="mono d-label" style={{ fontWeight: 600 }}>
                   {db.name}

@@ -4,7 +4,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEnum } from '../../../state/route';
 import { Choice, prog } from '../../components/show';
-import { Box, Cross, Story, W, fly, pts, type Pt, type StoryStep } from '../ai/kit';
+import { Fly } from '../../components/trail';
+import { Box, Story, W, pts, type Pt, type StoryStep } from '../ai/kit';
 import { ClusterCard, Row } from './parts';
 import { ObserveScene } from './services';
 
@@ -42,9 +43,7 @@ const WS = { retail: { x: 306, w: 372 }, fin: { x: 694, w: 234 }, y: 68, h: 240 
 const TEAM_Y = [128, 216];
 const signIn = (team: number): Pt[] => [
   [126, TEAM_Y[team]],
-  [126, 88],
-  [126, 88],
-  [236, 60],
+  [126, 60],
   [290, 60],
 ];
 const WS_T = { retail: 10.5, fin: 16.4, try: 18.0 };
@@ -86,9 +85,6 @@ function WorkspaceScene({ top }: { top: ComponentChildren }) {
         const project = phase === 4;
         const who = project ? null : t >= WS_T.fin + 1 ? 'fin' : t >= WS_T.retail + 1 ? 'retail' : null;
         const refused = t >= WS_T.try + 1 && !project;
-        const dotR = fly(t, WS_T.retail, WS_T.retail + 1, signIn(0));
-        const dotF = fly(t, WS_T.fin, WS_T.fin + 1, signIn(1));
-        const attempt = fly(t, WS_T.try, WS_T.try + 1, TRY_PATH);
         return (
           <svg
             class="diagram nk-svg"
@@ -96,10 +92,13 @@ function WorkspaceScene({ top }: { top: ComponentChildren }) {
             role="img"
             aria-label="Five clusters are grouped into two workspaces, Retail and Finance. Each team signs in through the company identity provider and sees only its own workspace; the Finance team's attempt to change a Retail cluster is refused."
           >
+            <polyline points="236,60 290,60" class="ai-wire" />
+            {/* sign-ins go through the identity provider: behind its box */}
+            <Fly t={t} a={WS_T.retail} b={WS_T.retail + 1} path={signIn(0)} />
+            <Fly t={t} a={WS_T.fin} b={WS_T.fin + 1} path={signIn(1)} end={WS_T.try} />
             <Box x={16} y={32} w={220} h={56} t="Your identity provider" s="LDAP, SAML, OIDC or GitHub" />
             <Box x={16} y={TEAM_Y[0]} w={220} h={56} t="Retail platform team" state={who === 'retail' ? '✓ signed in' : 'runs Retail’s clusters'} tone={who === 'retail' ? 'ok' : undefined} />
             <Box x={16} y={TEAM_Y[1]} w={220} h={56} t="Finance platform team" state={who === 'fin' ? '✓ signed in' : 'runs Finance’s clusters'} tone={who === 'fin' ? 'ok' : undefined} />
-            <polyline points="236,60 290,60" class="ai-wire" />
             <rect class="ai-ep" x={290} y={16} width={654} height={302} rx={8} />
             <text class="ai-site-t" x={304} y={38}>
               NKP fleet management
@@ -107,6 +106,7 @@ function WorkspaceScene({ top }: { top: ComponentChildren }) {
             <text class="d-sub muted" x={304} y={56}>
               {phase >= 2 ? 'one sign-in · roles per workspace and per project' : phase >= 1 ? 'clusters grouped into workspaces' : 'five clusters, not grouped'}
             </text>
+            <Fly t={t} a={WS_T.try} b={WS_T.try + 1} path={TRY_PATH} tone="bad" refused />
             {[
               { k: 'retail', label: 'Workspace: Retail', box: WS.retail, list: RETAIL },
               { k: 'fin', label: 'Workspace: Finance', box: WS.fin, list: FINANCE },
@@ -134,7 +134,6 @@ function WorkspaceScene({ top }: { top: ComponentChildren }) {
                       w={ws.box.w - 24}
                       name={c.name}
                       sub={c.sub}
-                      cls={mine ? 'ok' : ''}
                       dim={hidden}
                       status={project && ws.k === 'retail' && i < 2 ? 'checkout · quota 8 CPU' : undefined}
                       tone="ok"
@@ -150,13 +149,11 @@ function WorkspaceScene({ top }: { top: ComponentChildren }) {
             )}
             {refused && (
               <g>
-                <Cross x={WS.retail.x - 10} y={200} />
                 <text class="d-sub bad-fill halo" x={WS.retail.x + 12} y={300} style={{ fontWeight: 600 }}>
                   Refused: Retail’s clusters are not in Finance’s workspace
                 </text>
               </g>
             )}
-            {[dotR, dotF, attempt].map((p, k) => p && <circle key={k} cx={p[0]} cy={p[1]} r={6} class="ai-req" />)}
           </svg>
         );
       }}
@@ -243,11 +240,18 @@ function AttachScene({ top }: { top: ComponentChildren }) {
             <Row x={30} y={144} label={attached ? 'Attached: payments-eks' : 'Attaches existing clusters'} on={phase === 1 && t >= ATT.attach} />
             <Row x={30} y={172} label="Platform apps and policy" on={phase === 2} tone="ok" />
             <Row x={30} y={200} label="One view of the fleet" on={phase >= 2} tone="ok" />
+            {FLEET.map((c, i) => (c.nkp || linked > 0) && <polyline key={c.name} points={pts(link(i))} class="ai-wire" style={{ opacity: c.nkp ? 1 : linked }} />)}
+            {FLEET.map((c, i) => (
+              <g key={c.name}>
+                {!c.nkp && <Fly t={t} a={ATT.attach} b={ATT.attach + 1} path={link(i).slice().reverse()} tone="ok" />}
+                <Fly t={t} a={ATT.policy + i * 0.3} b={ATT.policy + 1 + i * 0.3} path={link(i)} tone="ink" />
+                {c.nkp && <Fly t={t} a={ATT.upgrade + i * 0.4} b={ATT.upgrade + 1.2 + i * 0.4} path={link(i)} />}
+              </g>
+            ))}
             {FLEET.map((c, i) => {
               const inFleet = c.nkp || attached;
               return (
                 <g key={c.name}>
-                  {(c.nkp || linked > 0) && <polyline points={pts(link(i))} class={`ai-wire${c.nkp ? '' : ' idle'}`} style={{ opacity: c.nkp ? 1 : linked }} />}
                   <ClusterCard
                     x={420}
                     y={cardY(i)}
@@ -265,16 +269,6 @@ function AttachScene({ top }: { top: ComponentChildren }) {
                   <text class={`d-sub mono ${upgraded(i) ? 'ink-fill' : 'muted'}`} x={932} y={cardY(i) + 60} text-anchor="end" style={{ fontWeight: upgraded(i) ? 700 : 400 }}>
                     {c.nkp ? `Kubernetes ${upgraded(i) ? '1.36' : '1.35'}` : 'upgrades: by AWS'}
                   </text>
-                </g>
-              );
-            })}
-            {FLEET.map((c, i) => {
-              const p = c.nkp || attached ? fly(t, ATT.policy + i * 0.3, ATT.policy + 1 + i * 0.3, link(i)) : null;
-              const u = c.nkp ? fly(t, ATT.upgrade + i * 0.4, ATT.upgrade + 1.2 + i * 0.4, link(i)) : null;
-              return (
-                <g key={c.name}>
-                  {p && <circle cx={p[0]} cy={p[1]} r={6} class="nk-dot" />}
-                  {u && <circle cx={u[0]} cy={u[1]} r={6} class="ai-req" />}
                 </g>
               );
             })}
@@ -345,9 +339,7 @@ function GitOpsScene({ top }: { top: ComponentChildren }) {
     >
       {(t, phase) => {
         const committed = t >= GO.commit;
-        const pull = fly(t, GO.pull, GO.pull + 0.7, GIT_LINK) ?? fly(t, GO.pull + 0.7, GO.pull + 1.4, GIT_LINK.slice().reverse() as Pt[]);
         const drift = t >= GO.drift && t < GO.fix + 0.9;
-        const fix = fly(t, GO.fix, GO.fix + 0.9, goLink(1));
         return (
           <svg
             class="diagram nk-svg"
@@ -385,13 +377,21 @@ function GitOpsScene({ top }: { top: ComponentChildren }) {
             <Row x={324} y={116} label="Watches the repository" on={phase === 1 && t >= GO.pull} />
             <Row x={324} y={144} label="Applies it to every cluster" on={phase === 2} tone="ok" />
             <Row x={324} y={172} label="Puts back manual changes" on={phase === 3 && t >= GO.fix} tone="warn" />
+            {GO_NAMES.map((name, i) => (
+              <polyline key={name} points={pts(goLink(i))} class="ai-wire" />
+            ))}
+            <Fly t={t} a={GO.pull} b={GO.pull + 0.7} end={GO.pull + 1.4} path={GIT_LINK} tone="ink" />
+            <Fly t={t} a={GO.pull + 0.7} b={GO.pull + 1.4} path={GIT_LINK.slice().reverse()} />
+            {GO.roll.map((a, i) => (
+              <Fly key={i} t={t} a={a} b={a + 0.9} path={goLink(i)} />
+            ))}
+            <Fly t={t} a={GO.fix} b={GO.fix + 0.9} path={goLink(1)} />
             {GO_NAMES.map((name, i) => {
               const on15 = t >= GO.roll[i] + 0.9;
               const hand = i === 1 && drift;
               const behind = committed && !on15;
               return (
                 <g key={name}>
-                  <polyline points={pts(goLink(i))} class="ai-wire" />
                   <ClusterCard
                     x={600}
                     y={goY(i)}
@@ -406,12 +406,6 @@ function GitOpsScene({ top }: { top: ComponentChildren }) {
                 </g>
               );
             })}
-            {pull && <circle cx={pull[0]} cy={pull[1]} r={6} class="ai-req" />}
-            {GO.roll.map((a, i) => {
-              const p = fly(t, a, a + 0.9, goLink(i));
-              return p && <circle key={i} cx={p[0]} cy={p[1]} r={6} class="ai-req" />;
-            })}
-            {fix && <circle cx={fix[0]} cy={fix[1]} r={6} class="ai-req" />}
           </svg>
         );
       }}

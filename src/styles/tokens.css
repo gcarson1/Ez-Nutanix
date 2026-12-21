@@ -41,12 +41,18 @@
   /* the accent: only for "selected" and the one thing the current step is about */
   --accent: var(--ink);
   /* parts drawn in diagrams, so the brand purple is not used for everything */
-  --part-cvm: #5b6ee1;
+  --part-cvm: #666d78;
   --part-cvm-text: #ffffff;
   --part-data: #8a93a6;
-  /* data blocks: eight tints from neutral grey to blue, so copies of one piece can be matched */
-  --blk-0: #6b7385; --blk-1: #5f6f91; --blk-2: #546c9d; --blk-3: #4a68a9; --blk-4: #4064b5;
-  --blk-5: #3a5fc0; --blk-6: #3557b0; --blk-7: #2f4f9e;
+  /* diagram surfaces (decision 79): flat fills, no outlines. ground > zone (an area) > card (a machine) > part (what is in it) */
+  --ground: #101216;
+  --zone: #181b21;
+  --card: #20242b;
+  --part: #323843;
+  --part-ink: #eceef2; /* the part the step is about, and data blocks */
+  --part-ink-text: #14161a;
+  --bad-part: #55302c; /* a broken part */
+  --block-1: #c8321a; /* the only copy left */
 
   /* status (each paired with an icon + label in the UI) */
   --ok: #3fcf83;
@@ -57,6 +63,8 @@
   --bad-bg: rgba(255, 107, 107, 0.13);
   --flow: #5aaeff;
   --flow-bg: rgba(90, 174, 255, 0.14);
+  --flow-alt: #b794ff; /* a second thing in motion at the same time */
+  --on-flow: #0d1117; /* text on flow, flow-alt, ok, warn and bad */
   /* design-system aliases */
   --good: var(--ok);
   --good-bg: var(--ok-bg);
@@ -161,8 +169,15 @@
   --ink-soft: rgba(106, 69, 240, 0.1);
   --ink-line: rgba(106, 69, 240, 0.5);
   --ink-fg: #5a35e0;
-  --part-cvm: #4c5fd5;
+  --part-cvm: #565b63;
   --part-data: #8a93a6;
+  --ground: #eeeff1;
+  --zone: #e3e5e9;
+  --card: #ffffff;
+  --part: #e6e8eb;
+  --part-ink: #1c1e21;
+  --part-ink-text: #ffffff;
+  --bad-part: #f4d6cf;
 
   --ok: #12783a; /* 4.8:1 or better on the page, card and selection greys (WCAG AA); was #13803f */
   --ok-bg: #effbf3;
@@ -172,6 +187,8 @@
   --bad-bg: #fef2f2;
   --flow: #1a62c9;
   --flow-bg: #edf4ff;
+  --flow-alt: #8a3ffc;
+  --on-flow: #ffffff;
 
   --slide-bg: #f6f5fa;
   --slide-outer: #3a2a8c;

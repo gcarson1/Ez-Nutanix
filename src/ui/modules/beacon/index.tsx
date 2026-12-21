@@ -4,7 +4,6 @@
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Show, ease, phaseAt, prog } from '../../components/show';
-import './style.css';
 
 type Status = 'ok' | 'warn';
 
@@ -82,7 +81,7 @@ function Timeline({ t, now }: { t: number; now: number }) {
         with the same data services wherever it runs
       </text>
 
-      <line x1={24} y1={AXIS} x2={W - 24} y2={AXIS} class="bc-axis" />
+      <line x1={24} y1={AXIS} x2={W - 24} y2={AXIS} class="wire" />
       <line x1={24} y1={AXIS} x2={x} y2={AXIS} class="bc-axis on" />
       {YEARS.map((y, i) => {
         const seen = t >= AT[i];
@@ -100,7 +99,7 @@ function Timeline({ t, now }: { t: number; now: number }) {
             </text>
             <circle cx={XC[i]} cy={AXIS} r={6} class={seen ? 'bc-tick on' : 'bc-tick'} />
             {seen && (
-              <g style={{ opacity: k, transform: `translateY(${(1 - k) * 12}px)` }}>
+              <g class={i === now ? 'lit' : undefined} style={{ opacity: k, transform: `translateY(${(1 - k) * 12}px)` }}>
                 <line x1={XC[i]} y1={AXIS + 6} x2={XC[i]} y2={CARD.y} class="bc-axis on" />
                 <rect class={`bc-piece ${p.tone}${i === now ? ' now' : ''}`} x={cx} y={CARD.y} width={CARD.w} height={CARD.h} />
                 <text x={cx + 14} y={CARD.y + 26} class={`bc-st ${p.tone}`}>
@@ -121,7 +120,7 @@ function Timeline({ t, now }: { t: number; now: number }) {
           </g>
         );
       })}
-      <circle cx={x} cy={AXIS} r={9} class="bc-head" />
+      <rect x={x - 8} y={AXIS - 8} width={16} height={16} rx={5} class="bc-head" />
     </svg>
   );
 }
@@ -157,7 +156,7 @@ export default function Beacon() {
       <Legend
         items={[
           { color: 'var(--ok)', label: 'Shipping' },
-          ...(YEARS.slice(0, now + 1).some((v) => v.piece.tone === 'warn') ? [{ color: 'var(--warn)', label: 'Confirm status', dashed: true }] : []),
+          ...(YEARS.slice(0, now + 1).some((v) => v.piece.tone === 'warn') ? [{ color: 'var(--warn)', label: 'Confirm status' }] : []),
         ]}
       />
       <PlayBar clock={clock} label="Beacon timeline animation" extra={<Illus why="Four years are compressed into seconds, with one delivered piece shown per year. The dates are history and announced plans, not product commitments. Each product’s own release notes say what ships today." />} />

@@ -4,7 +4,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEnum } from '../../../state/route';
 import { Choice, prog } from '../../components/show';
-import { Box, Cross, Story, W, along, fly, pts, type Pt, type StoryStep } from '../ai/kit';
+import { Fly, Trail } from '../../components/trail';
+import { Box, Story, W, type Pt, type StoryStep } from '../ai/kit';
 import { ProtectScene } from './services';
 
 const AT = [0, 5, 10, 15, 20];
@@ -41,7 +42,7 @@ const reqPath = (pod: number): Pt[] => [
   [356, Y],
   [506, Y],
   [536, Y],
-  [666, Y],
+  [podX(pod), Y],
   [podX(pod), POD_Y],
 ];
 const OTHER = { x: 700, y: 214, w: 244, h: 56 };
@@ -81,7 +82,6 @@ function TrafficScene({ top }: { top: ComponentChildren }) {
         const blocked = t >= T.block + 0.8;
         const vol = prog(t, T.vol, T.vol + 0.8);
         const share = prog(t, T.share, T.share + 0.8);
-        const attempt = fly(t, T.block, T.block + 0.8, BLOCKED);
         return (
           <svg
             class="diagram nk-svg"
@@ -89,13 +89,22 @@ function TrafficScene({ top }: { top: ComponentChildren }) {
             role="img"
             aria-label="A customer's request passes the load balancer, the Traefik ingress and a service to reach one of the shop's pods. A pod from another team's namespace is blocked by network policy. The database pod gets a Volume Group and the web pods share a Nutanix Files volume, both through Nutanix CSI."
           >
+            <rect class="nk-ns" x={NS.x} y={NS.y} width={NS.w} height={NS.h} rx={6} />
+            {HOPS.map((h, i) => (
+              <line key={h.t} class="ai-wire" x1={h.x + h.w} x2={i < 3 ? HOPS[i + 1].x : NS.x} y1={Y} y2={Y} />
+            ))}
+            {/* requests pass behind each hop on their way to a pod, and their answers come back */}
+            {T.req.map((a, k) => (
+              <g key={k}>
+                <Fly t={t} a={a} b={a + 1.2} end={a + 1.6} path={reqPath(k % 3)} />
+                <Fly t={t} a={a + 1.2} b={a + 1.6} end={a + 1.8} path={reqPath(k % 3).slice().reverse()} tone="ok" />
+              </g>
+            ))}
             {HOPS.map((h, i) => (
               <g key={h.t}>
                 <Box x={h.x} y={Y - 32} w={h.w} h={64} t={h.t} s={h.s} cls={i === 2 && phase === 1 ? 'ai-ep' : 'ai-box'} />
-                <line class="ai-wire" x1={h.x + h.w} x2={i < 3 ? HOPS[i + 1].x : NS.x} y1={Y} y2={Y} />
               </g>
             ))}
-            <rect class="nk-ns" x={NS.x} y={NS.y} width={NS.w} height={NS.h} rx={6} />
             <text class="d-sub" x={NS.x + 12} y={NS.y + 20} style={{ fontWeight: 600 }}>
               namespace: shop
             </text>
@@ -123,7 +132,7 @@ function TrafficScene({ top }: { top: ComponentChildren }) {
                 {blocked ? '✕ its pod cannot reach the shop' : 'a pod tries to call the shop'}
               </text>
             </g>
-            {blocked && <Cross x={TRY_X} y={(OTHER.y + NS.y + NS.h) / 2} />}
+            <Fly t={t} a={T.block} b={T.block + 0.8} path={BLOCKED} tone="bad" refused />
 
             <g style={{ opacity: phase >= 3 ? 1 : 0.3 }}>
               <rect class="ai-ep" x={CSI.x} y={CSI.y} width={CSI.w} height={CSI.h} rx={8} />
@@ -146,41 +155,21 @@ function TrafficScene({ top }: { top: ComponentChildren }) {
                 </text>
               </g>
             </g>
-            {vol > 0 && (
-              <polyline
-                points={pts([
-                  [CSI.x + 126, CSI.y + 36],
+            <Trail p={vol} tone="ink" w={5} path={[
+                  [CSI.x + 126, CSI.y],
                   [CSI.x + 126, 198],
                   [podX(3), 198],
                   [podX(3), POD_Y + 36],
-                ])}
-                class="nk-stor"
-                style={{ opacity: vol }}
-              />
-            )}
-            {share > 0 &&
-              [0, 1, 2].map((i) => (
-                <polyline
-                  key={i}
-                  points={pts([
-                    [CSI.x + 364, CSI.y + 36],
+                ]} />
+            {[0, 1, 2].map((i) => (
+                <Trail key={i} p={share} tone="ink" w={5} path={[
+                    [CSI.x + 364, CSI.y],
                     [CSI.x + 364, 206],
                     [podX(i), 206],
                     [podX(i), POD_Y + 36],
-                  ])}
-                  class="nk-stor"
-                  style={{ opacity: share }}
-                />
+                  ]} />
               ))}
 
-            {T.req.map((a, k) => {
-              const p = reqPath(k % 3);
-              const out = t >= a && t < a + 1.2 ? along(p, prog(t, a, a + 1.2)) : null;
-              const back = t >= a + 1.2 && t < a + 1.6 ? along(p.slice().reverse() as Pt[], prog(t, a + 1.2, a + 1.6)) : null;
-              const q = out ?? back;
-              return q && <circle key={k} cx={q[0]} cy={q[1]} r={6} class={out ? 'ai-req' : 'ai-ans'} />;
-            })}
-            {attempt && <circle cx={attempt[0]} cy={attempt[1]} r={6} class="ai-req" />}
           </svg>
         );
       }}

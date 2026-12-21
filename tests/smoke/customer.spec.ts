@@ -1,5 +1,5 @@
 // The customer build (npm run build makes both files): the P panel is plain Notes, with no SE coaching.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { MODULES } from './module-list';

@@ -2,10 +2,11 @@
 // switch and a lettered block of data, each drawn once so every module shows them the same way.
 // Sizes follow the diagram type scale (.d-fine, .d-sub, .d-label, .d-title in app.css).
 import type { ComponentChildren } from 'preact';
+import { landing } from './trail';
 
-type State = 'ok' | 'off' | 'down' | 'warn' | 'moving' | 'new' | 'dim';
+type State = 'ok' | 'off' | 'down' | 'warn' | 'moving' | 'new' | 'dim' | 'busy';
 
-/** A VM: a rounded box with its name; `state` colors the outline. */
+/** A VM: a filled tile with its name; `hl` is the one the step is about. */
 export function VmBox({ x, y, w = 56, h = 22, name, state, hl }: { x: number; y: number; w?: number; h?: number; name: string; state?: State; hl?: boolean }) {
   return (
     <g class={`pt-vm${state ? ` ${state}` : ''}${hl ? ' hl' : ''}`}>
@@ -17,7 +18,7 @@ export function VmBox({ x, y, w = 56, h = 22, name, state, hl }: { x: number; y:
   );
 }
 
-/** The Controller VM: the node's storage controller, in the part color. */
+/** The Controller VM: the node's storage controller; `busy` while data passes through it. */
 export function CvmBox({ x, y, w = 56, h = 22, label = 'CVM', state }: { x: number; y: number; w?: number; h?: number; label?: string; state?: State }) {
   return (
     <g class={`pt-cvm${state ? ` ${state}` : ''}`}>
@@ -30,13 +31,12 @@ export function CvmBox({ x, y, w = 56, h = 22, label = 'CVM', state }: { x: numb
   );
 }
 
-/** A drive: a short wide box with a notch, its type, and a bar for how full it is (0 to 1). */
+/** A drive: a short wide box with its type and a bar for how full it is (0 to 1). */
 export function Drive({ x, y, w = 48, h = 14, kind, full = 0, state }: { x: number; y: number; w?: number; h?: number; kind?: string; full?: number; state?: State }) {
   return (
     <g class={`pt-drive${state ? ` ${state}` : ''}`}>
       <rect x={x} y={y} width={w} height={h} rx={3} />
       {full > 0 && <rect class="pt-drive-fill" x={x + 2} y={y + h - 4} width={(w - 4) * Math.min(1, full)} height={2} />}
-      <line x1={x + w - 6} x2={x + w - 6} y1={y + 3} y2={y + h - 6} class="pt-drive-notch" />
       {kind && (
         <text x={x + 5} y={y + h - 5} class="pt-drive-t">
           {kind}
@@ -84,16 +84,16 @@ export function Switch({ x, y, w, h = 18, label, ports = 12 }: { x: number; y: n
 export const blockLetter = (i: number) => String.fromCharCode(65 + (i % 26));
 
 /**
- * A piece of data: a small rounded block with a letter. Copies of one piece share the letter and
- * the tint (one of eight, from neutral grey to blue), so they can be matched across nodes.
- * `cls` sets the state (the capacity module's cp-copy, cp-new, cp-lost ...).
+ * A piece of data: a small rounded block with a letter or number, which every copy of it shares, so
+ * copies can be matched across nodes. `cls` sets the state (the capacity module's cp-copy, cp-new,
+ * cp-lost ...). `age` is the seconds since it landed: a new block settles with a small spring.
  */
-export function DataBlock({ x, y, letter, tint = 0, size = 16, cls = '', style }: { x: number; y: number; letter: string; tint?: number; size?: number; cls?: string; style?: Record<string, string | number> }) {
+export function DataBlock({ x, y, letter, size = 16, cls = '', style, age }: { x: number; y: number; letter: string; size?: number; cls?: string; style?: Record<string, string | number>; age?: number }) {
   const w = size * 1.375;
   const h = size;
   return (
-    <g class={`db ${cls}`} style={{ '--b': `var(--blk-${tint % 8})`, ...style }}>
-      <rect class="db-r" x={x - w / 2} y={y - h / 2} width={w} height={h} rx={3} />
+    <g class={`db ${cls}`} style={style} transform={landing(x, y, age)}>
+      <rect class="db-r" x={x - w / 2} y={y - h / 2} width={w} height={h} rx={h * 0.26} />
       <text class="db-t d-fine" x={x} y={y + 4} text-anchor="middle">
         {letter}
       </text>

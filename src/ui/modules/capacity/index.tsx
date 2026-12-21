@@ -11,10 +11,10 @@ import type { RF } from '../../../engine/rules';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar } from '../../components/controls';
 import { Choice, Kpis, Show, ease, phaseAt, prog, Tabs } from '../../components/show';
-import { Shape } from './shapes';
+import { Snap } from '../../components/trail';
+import { PieceLine, RebuildLine, Shape, along, laneOf, overTop } from './shapes';
 import { EcView } from './ec';
 import { DomainsView } from './domains';
-import './style.css';
 
 const NODE_OPTS = [3, 4, 5, 6, 8, 12];
 const W = 960;
@@ -64,6 +64,10 @@ function Spread({ nodes, rf, t, tl }: { nodes: number; rf: RF; t: number; tl: Re
     return { x: x0 + (s % cols) * sz + sz / 2, y: TOP + 34 + Math.floor(s / cols) * sz + sz / 2 };
   };
   const src = { x: W / 2, y: 62 };
+  const rebuilds = plan.copies.filter((c) => c.kind === 'rebuild');
+  const way = (c: (typeof plan.copies)[number]) =>
+    c.kind === 'write' ? overTop(src, slotXY(c.node, c.slot), TOP - 10) : overTop(slotXY(c.from!.node, c.from!.slot), slotXY(c.node, c.slot), laneOf(rebuilds.indexOf(c), rebuilds.length, TOP - 6, 64));
+  const box = (n: number) => ({ whole: true, x: nodeX(n), y: TOP, w: nW, h: nH, age: isDown(n) ? t - fail : 0 });
   const r = sz * 0.32;
   // How full each node's drives are: copies it holds now, against a roomy illustrative capacity.
   const cap = maxSlots + 2;
@@ -77,31 +81,41 @@ function Spread({ nodes, rf, t, tl }: { nodes: number; rf: RF; t: number; tl: Re
       </text>
       {Array.from({ length: nodes }, (_, n) => (
         <g key={n}>
-          <rect class={`node-box${isDown(n) ? ' down' : ''}`} x={nodeX(n)} y={TOP} width={nW} height={nH} />
-          <text x={nodeX(n) + 10} y={TOP + 21} class={nodes > 8 ? 'd-sub' : 'd-title'} style={{ fontWeight: 600 }}>
-            N{n + 1}
-          </text>
+          <Snap {...box(n)}>
+            <rect class={`node-box${isDown(n) ? ' down' : ''}`} x={nodeX(n)} y={TOP} width={nW} height={nH} />
+            <rect class="cp-fill" x={nodeX(n) + 10} y={TOP + nH - 13} width={nW - 20} height={6} />
+          </Snap>
           {isDown(n) && (
             <text x={nodeX(n) + nW - 8} y={TOP + 21} text-anchor="end" class="bad-fill d-fine" style={{ fontWeight: 600 }}>
               ✕ {nW > 90 ? 'down' : ''}
             </text>
           )}
-          <rect class="cp-fill" x={nodeX(n) + 10} y={TOP + nH - 13} width={nW - 20} height={6} />
           <rect class="cp-fill-i" x={nodeX(n) + 10} y={TOP + nH - 13} width={isDown(n) ? 0 : ((nW - 20) * Math.min(held(n), cap)) / cap} height={6} />
         </g>
       ))}
       {plan.copies.map((c) => {
         const t0 = start.get(`${c.piece}:${c.node}`)!;
+        const key = `l${c.piece}:${c.node}`;
+        return c.kind === 'write' ? <PieceLine key={key} t={t} a={t0} b={t0 + FLIGHT} path={way(c)} /> : <RebuildLine key={key} t={t} a={t0} b={t0 + REBUILD_FLIGHT} path={way(c)} />;
+      })}
+      {Array.from({ length: nodes }, (_, n) => (
+        <text key={`n${n}`} x={nodeX(n) + 10} y={TOP + 21} class={`${nodes > 8 ? 'd-sub' : 'd-title'}${isDown(n) ? '' : ' cp-nl'}`} style={{ fontWeight: 600 }}>
+          N{n + 1}
+        </text>
+      ))}
+      {plan.copies.map((c) => {
+        const t0 = start.get(`${c.piece}:${c.node}`)!;
         if (t < t0) return null;
-        const to = slotXY(c.node, c.slot);
-        const from = c.kind === 'write' ? src : slotXY(c.from!.node, c.from!.slot);
         const k = ease(prog(t, t0, t0 + (c.kind === 'write' ? FLIGHT : REBUILD_FLIGHT)));
-        const x = from.x + (to.x - from.x) * k;
-        const y = from.y + (to.y - from.y) * k;
+        const [x, y] = along(way(c), k);
         const lost = isDown(c.node);
         const fresh = c.kind === 'rebuild' && t < t0 + REBUILD_FLIGHT + 0.8;
         const cls = lost ? 'cp-lost' : fresh ? 'cp-new' : 'cp-copy';
-        return <Shape key={`${c.piece}:${c.node}`} kind={c.piece} x={x} y={y} r={r} cls={cls} />;
+        return (
+          <Snap key={`${c.piece}:${c.node}`} {...box(c.node)}>
+            <Shape kind={c.piece} x={x} y={y} r={r} cls={cls} />
+          </Snap>
+        );
       })}
     </svg>
   );
@@ -211,7 +225,7 @@ function CopiesView() {
           { color: 'var(--ink)', label: 'Copy of a piece of data' },
           { color: 'var(--ink)', label: 'Bar in each node: how full its drives are' },
           { color: 'var(--flow)', label: 'Copy being re-created' },
-          { color: 'var(--bad)', dashed: true, label: 'Copy lost with the failed node' },
+          { color: 'var(--bad)', label: 'Copy lost with the failed node' },
         ]}
       />
       <PlayBar

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../../components/Icon';
 import { ProductFacts } from '../../components/show';
-import './style.css';
 import { go } from '../../shell/nav';
 import { MODULES } from '../registry';
 import { content } from './content';
@@ -161,24 +160,24 @@ function NodeCutaway() {
         </text>
         {[0, 1, 2].map((i) => (
           <g key={i}>
-            <rect class="vm" x={20 + i * 92} y={40} width={80} height={56} />
+            <rect class="node-box" x={20 + i * 92} y={40} width={80} height={56} />
             <text class="d-label" x={60 + i * 92} y={73} text-anchor="middle">
               VM {i + 1}
             </text>
           </g>
         ))}
-        <rect class="ink-fill" x={300} y={40} width={200} height={56} />
-        <text class="d-title" x={400} y={64} text-anchor="middle" style={{ fill: '#fff', fontWeight: 600 }}>
+        <rect class="cvm" x={300} y={40} width={200} height={56} />
+        <text class="d-title" x={400} y={64} text-anchor="middle" style={{ fill: 'var(--part-cvm-text)', fontWeight: 600 }}>
           Controller VM (CVM)
         </text>
-        <text class="d-sub" x={400} y={83} text-anchor="middle" style={{ fill: 'rgba(255,255,255,.8)' }}>
+        <text class="d-sub" x={400} y={83} text-anchor="middle" style={{ fill: 'var(--part-cvm-text)', opacity: 0.8 }}>
           Stargate, Curator and more
         </text>
-        <rect class="bg3" x={20} y={112} width={480} height={36} stroke="var(--line-2)" />
+        <rect class="node-box" x={20} y={112} width={480} height={36} />
         <text class="d-label" x={260} y={135} text-anchor="middle" style={{ fontWeight: 600 }}>
           AHV hypervisor
         </text>
-        <rect class="bg2" x={20} y={164} width={480} height={118} stroke="var(--line-2)" />
+        <rect class="node-box" x={20} y={164} width={480} height={118} />
         <text x={34} y={184} class="muted d-sub">
           Hardware: CPU · memory · local drives · NICs
         </text>
@@ -190,7 +189,7 @@ function NodeCutaway() {
             </text>
           </g>
         ))}
-        <path d="M400 96 V 112 M400 148 V 190 H 190 V 198" class="flow-stroke" fill="none" stroke-width={1.5} stroke-dasharray="4 3" />
+        <path d="M400 96 V 112 M400 148 V 190 H 190 V 198" class="wire" style={{ stroke: 'var(--flow)' }} />
         <text x={410} y={178} class="flow-fill d-fine">
           <tspan>drives passed</tspan>
           <tspan x={410} dy={14}>
@@ -199,7 +198,7 @@ function NodeCutaway() {
         </text>
         {[0, 1].map((i) => (
           <g key={i}>
-            <rect x={380 + i * 56} y={244} width={44} height={26} fill="none" stroke="var(--line-2)" />
+            <rect x={380 + i * 56} y={244} width={44} height={26} class="disk" />
             <text x={402 + i * 56} y={261} text-anchor="middle" class="d-fine">
               NIC
             </text>

@@ -4,8 +4,9 @@
 // in docs/facts.md (NKP-19, NKP-20).
 import type { ComponentChildren } from 'preact';
 import { UPGRADE, upgradePods } from '../../../engine/nkp-scenes';
-import { Box, Cross, Story, W, fly, pts, type Pt, type StoryStep } from '../ai/kit';
+import { Box, Story, W, pts, type Pt, type StoryStep } from '../ai/kit';
 import { ClusterCard, Row, WK, Worker } from './parts';
+import { Fly } from '../../components/trail';
 
 // ── Upgrade one cluster ──────────────────────────────────────────────────────────────────────────
 const UP_AT = [0, 4.5, 9, 15, 23];
@@ -181,8 +182,6 @@ export function AirgapScene({ top, side }: { top: ComponentChildren; side: Compo
         const onSite = t >= AG.carry[1];
         const loaded = t >= AG.load[1];
         const pulled = AG.pull.filter((a) => t >= a + 0.7).length;
-        const carry = fly(t, AG.carry[0], AG.carry[1], CARRY);
-        const rogue = fly(t, AG.rogue, AG.rogue + 0.7, ROGUE);
         const refused = t >= AG.rogue + 0.7;
         return (
           <svg
@@ -197,6 +196,7 @@ export function AirgapScene({ top, side }: { top: ComponentChildren; side: Compo
             <Box x={16} y={40} w={220} h={64} t="Public registries" s="the internet" />
             <Box x={16} y={118} w={220} h={64} t="NKP air-gapped bundle" s="images and tools for the release" state={onSite ? 'carried across' : phase >= 1 ? 'downloaded once' : undefined} />
             <line class="nk-gap" x1={GAP_X} x2={GAP_X} y1={12} y2={300} />
+            <Fly t={t} a={AG.carry[0]} b={AG.carry[1]} path={CARRY} tone="ink" label="bundle" />
             <text class="d-fine warn-fill" x={GAP_X + 8} y={28} style={{ fontWeight: 600 }}>
               ✕ no network across here
             </text>
@@ -210,11 +210,14 @@ export function AirgapScene({ top, side }: { top: ComponentChildren; side: Compo
             <text class="d-sub muted" x={434} y={108}>
               Harbor, on the management cluster
             </text>
-            <Row x={434} y={140} label={loaded ? 'Release images loaded' : 'Empty'} on={loaded} tone="ok" />
+            <Row x={434} y={140} label={loaded ? 'Release images loaded' : t >= AG.load[0] ? 'Loading the bundle’s images' : 'Empty'} on={loaded} tone="ok" />
             <Row x={434} y={166} label="Mirror for new clusters" on={phase >= 3} tone="ok" />
             <Row x={434} y={192} label="Scans for vulnerabilities" on={phase >= 3 && pulled > 0} tone="ok" />
             <Row x={434} y={218} label="Admits checked images only" on={refused} tone="bad" />
             <polyline points={pts(PULL)} class="ai-wire" />
+            {AG.pull.map((a, i) => (
+              <Fly key={a} t={t} a={a} b={a + 0.7} end={AG.pull[i + 1]} path={PULL} tone="ink" />
+            ))}
             <ClusterCard
               x={700}
               y={114}
@@ -241,19 +244,9 @@ export function AirgapScene({ top, side }: { top: ComponentChildren; side: Compo
                   tone={refused ? 'bad' : undefined}
                   cls={refused ? 'ai-box gw-down' : 'ai-box'}
                 />
-                {refused && <Cross x={822} y={204} />}
+                <Fly t={t} a={AG.rogue} b={AG.rogue + 0.7} path={ROGUE} tone="bad" refused />
               </g>
             )}
-            {carry && <rect class="nk-copy" x={carry[0] - 10} y={carry[1] - 10} width={20} height={20} rx={3} />}
-            {fly(t, AG.load[0], AG.load[1], [
-              [420, 150],
-              [470, 150],
-            ]) && <rect class="nk-copy" x={434} y={140} width={20} height={20} rx={3} style={{ opacity: 0.6 }} />}
-            {AG.pull.map((a, i) => {
-              const p = fly(t, a, a + 0.7, PULL);
-              return p && <rect key={i} class="nk-copy" x={p[0] - 8} y={p[1] - 8} width={16} height={16} rx={3} />;
-            })}
-            {rogue && <rect class="nk-rogue" x={rogue[0] - 8} y={rogue[1] - 8} width={16} height={16} rx={3} />}
           </svg>
         );
       }}

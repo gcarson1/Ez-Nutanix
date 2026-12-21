@@ -9,48 +9,25 @@
 
 /* diagram */
 .gx-dia { max-width: 70rem; }
-.gx-dia .gx-block { fill: none; stroke: var(--line-2); }
-.gx-dia .gx-block.down { fill: var(--bad-bg); stroke: var(--bad); }
-.gx-dia .gx-blabel { font-size: 11px; font-weight: 600; fill: var(--faint); }
-.gx-dia .gx-cvm rect { fill: var(--ink); }
-.gx-dia .gx-cvm text { fill: #fff; font-size: 11px; font-weight: 700; }
-.gx-dia .gx-cvm.down rect { fill: var(--bad-bg); stroke: var(--bad); }
-.gx-dia .gx-cvm.stopped rect { fill: var(--warn-bg); stroke: var(--warn); }
-.gx-dia .gx-cvm.down text, .gx-dia .gx-cvm.stopped text { fill: var(--muted); }
-.gx-dia .gx-beat { fill: #fff; }
-.gx-dia .gx-x { stroke: var(--muted); stroke-width: 1.75; fill: none; stroke-linecap: round; }
-.gx-dia .gx-cvm.down .gx-x, .gx-dia .gx-x.bad { stroke: var(--bad); }
-.gx-dia .gx-cvm.stopped .gx-x { stroke: var(--warn); }
-.gx-dia .gx-disk { fill: var(--bg); stroke: var(--line-2); stroke-width: 1; }
-.gx-dia .gx-disk.failed { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1.5; }
-.gx-dia .gx-disk.full { stroke: var(--warn); stroke-width: 1.5; }
+.gx-dia .gx-block { fill: var(--zone); }
+.gx-dia .gx-block.down { fill: var(--bad-part); }
+.gx-dia .gx-blabel { font-size: 11px; font-weight: 600; fill: var(--muted); }
+.gx-dia .pt-cvm text { font-size: 11px; font-weight: 700; }
+.gx-dia .gx-disk { fill: var(--part); rx: 6px; }
 .gx-dia .gx-dlabel { font-size: 11px; font-weight: 700; }
 .gx-dia .gx-dlabel.bad { fill: var(--bad); }
 .gx-dia .gx-dlabel.warn { fill: var(--warn); }
 .gx-dia .gx-node.down .gx-disk { opacity: 0.55; }
-.gx-dia .gx-vm rect { fill: var(--bg-3); stroke: var(--s2); stroke-width: 1; }
-.gx-dia .gx-vm.stopped rect { fill: var(--bad-bg); stroke: var(--bad); }
-.gx-dia .gx-vm.restarting rect { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1.5; }
-.gx-dia .gx-trail { fill: none; stroke: var(--warn); stroke-width: 1.25; stroke-dasharray: 3 4; opacity: 0.7; }
+.gx-dia .gx-vm rect { fill: var(--s3); }
+.gx-dia .gx-vm.stopped rect { fill: var(--bad); }
+.gx-dia .gx-vm.restarting rect { fill: var(--warn); }
 
 /* tiles (also used by the legend swatches) */
-.gt-copy { fill: var(--s2); }
+.gt-copy { fill: var(--part-ink); }
 .gt-single { fill: var(--warn); }
 .gt-new { fill: var(--flow); }
-.gt-off { fill: none; stroke: var(--s2); stroke-width: 1; stroke-dasharray: 2 1.5; }
-.gt-gone { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1.5; }
-.gt-lost { fill: var(--bad); }
-
-/* data in motion */
-.gx-arc { fill: none; stroke-width: 1.6; stroke-linecap: round; }
-.gx-arc.rebuild { stroke: var(--flow); }
-.gx-arc.more { stroke-width: 4.5; opacity: 0.8; }
-.gx-dia .gx-more { font-weight: 600; fill: var(--flow); }
-.gx-arc.redirect { stroke: var(--flow); stroke-dasharray: 4 3; }
-.gx-dot { fill: var(--flow); stroke: var(--bg); stroke-width: 1.5; }
-
-@media (prefers-reduced-motion: reduce) {
-  .gx-dia .beat { animation: none; }
-}
-@media (max-width: 900px) {
-}
+.gt-off { fill: var(--s3); }
+.gt-gone { fill: var(--block-1); }
+.gt-lost { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1; }
+/* a name stays readable where a line crosses it */
+.gx-dia .gx-up .gx-name { paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }

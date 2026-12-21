@@ -1,6 +1,9 @@
 // Failure Gauntlet: each scripted failure must stay true to the engine at every frame.
 import { describe, it, expect } from 'vitest';
-import { cfgFor, defFor, frameAt, plan, victim, doublePair, IDS, G_NODES, G_SLOTS, DRIVE_SLOTS, NORMAL, PER_BLOCK, type GFrame, type GId, type Copies } from '../../src/ui/modules/failures/scenarios';
+import { cfgFor, defFor, frameAt, plan, stepIndex, victim, doublePair, IDS, G_NODES, G_SLOTS, DRIVE_SLOTS, NORMAL, PER_BLOCK, type GFrame, type GId, type Copies } from '../../src/ui/modules/failures/scenarios';
+import { cameraAt } from '../../src/ui/components/camera';
+import { H, W } from '../../src/ui/modules/failures/GauntletDiagram';
+import { shotsFor } from '../../src/ui/modules/failures/shots';
 import { createCluster } from '../../src/engine/cluster';
 
 const itemOf = (id: string) => Number(id.split('.')[0]);
@@ -45,6 +48,16 @@ describe('every frame of every failure', () => {
       });
       expect(def.outcome.length).toBe(3);
       expect(def.legend.length).toBeLessThanOrEqual(4);
+    });
+
+    it(`${id} (RF${copies}): the camera moves at every step, keeps to the caption, and ends and prints on the whole cluster`, () => {
+      const def = defFor(id, copies);
+      const shots = shotsFor(id, copies);
+      shots.forEach((s, k) => k && expect(s.at).toBeGreaterThan(shots[k - 1].at));
+      for (const s of def.steps) expect(shots.map((x) => x.at)).toContain(s.at);
+      for (const { at, say } of shots) if (say) expect(def.steps[stepIndex(def, at)].text).toContain(say);
+      for (let t = 0; t <= def.duration; t += 0.1) expect(Object.values(cameraAt(shots, t, W, H, 0.5).view).every(Number.isFinite)).toBe(true);
+      expect(cameraAt(shots, def.duration - 0.5, W, H, 0.5)).toMatchObject({ view: { x: 0, y: 0, w: W, h: H }, dim: 0 });
     });
   }
 });

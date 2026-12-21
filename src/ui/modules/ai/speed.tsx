@@ -7,7 +7,8 @@ import { SPEC_EXAMPLE, specExample } from '../../../engine/ai-speed';
 import { useEnum } from '../../../state/route';
 import { NodeFrame } from '../../components/parts';
 import { Choice, prog } from '../../components/show';
-import { Box, Preview, Story, W, fly, pts, type Pt, type StoryStep } from './kit';
+import { Trip } from '../../components/trail';
+import { Box, Preview, Story, W, pts, type Pt, type StoryStep } from './kit';
 
 // ── Speculative decoding ─────────────────────────────────────────────────────────────────────────
 const TOKENS = SPEC_EXAMPLE.tokens;
@@ -100,7 +101,7 @@ function SpecScene({ top }: { top: ComponentChildren }) {
       why="An example sentence with two wrong guesses, a draft model that guesses three tokens ahead, and times compressed. Passes are counted, not timed: the real speed-up depends on the models and the prompt, and Nutanix’s figure is up to 2.5x."
       legend={[
         { color: 'var(--ink)', label: 'Written by the large model' },
-        { color: 'var(--flow)', label: 'Draft model’s guess', dashed: true },
+        { color: 'var(--flow)', label: 'Draft model’s guess' },
         { color: 'var(--warn)', label: 'Guess corrected' },
       ]}
       kpis={(t) => {
@@ -387,6 +388,9 @@ function KvScene({ top }: { top: ComponentChildren }) {
                 <polyline points={pts(chatPath(i))} class="ai-wire" />
               </g>
             ))}
+            {KV_ASKS.map((q, i) => (
+              <Trip key={i} t={t} at={q.at} travel={KV_TRAVEL} work={q.wait} path={chatPath(q.chat)} />
+            ))}
             <NodeFrame x={270} y={24} w={674} h={296} title="gpu-node-1" status="one 80 GB GPU">
               <g>
                 <text class="d-label" x={KV.x} y={68} style={{ fontWeight: 600 }}>
@@ -434,13 +438,6 @@ function KvScene({ top }: { top: ComponentChildren }) {
                 )}
               </g>
             </NodeFrame>
-            {KV_ASKS.map((q, i) => {
-              const path = chatPath(q.chat);
-              const out = fly(t, q.at, q.at + KV_TRAVEL, path);
-              const back = fly(t, q.at + KV_TRAVEL + q.wait, q.at + 2 * KV_TRAVEL + q.wait, path.slice().reverse() as Pt[]);
-              const p = out ?? back;
-              return p && <circle key={i} cx={p[0]} cy={p[1]} r={6} class={out ? 'ai-req' : 'ai-ans'} />;
-            })}
           </svg>
         );
       }}

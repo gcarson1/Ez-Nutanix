@@ -10,6 +10,7 @@ import type { Fact } from '../../content/types';
 import { Follow, Seg, Tip, type SegOption, type Tone } from './controls';
 import { Icon } from './Icon';
 import { addGifSource } from './gif';
+import { SimClock } from './trail';
 
 /** The open module's summary, set by the shell, shown at the foot of the right column. */
 export const ModuleInfo = createContext<{ summary: string; facts: { release: Fact; license: Fact } } | null>(null);
@@ -157,7 +158,7 @@ export function Show({ top, children, foot, side, clock, release, license, about
       <div class="show-main" ref={main}>
         {top && <div class="show-top">{top}</div>}
         <div class="show-stage" ref={stage}>
-          {children}
+          <SimClock.Provider value={clock}>{children}</SimClock.Provider>
         </div>
         {(caption.length > 0 || steps) && (
           <div class="show-under">

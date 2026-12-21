@@ -1,6 +1,7 @@
 // The top-bar search opens the module or option a keyword names, and its list of options
 // (src/content/scenes.ts) stays in step with the tabs and choices the pages actually show.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './fixture';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { PATHS } from './module-list';

@@ -1,0 +1,187 @@
+/* =====================================================================
+   Design tokens. Light is the default (owner decision, Nutanix 2.0); dark is
+   available from the theme menu and is defined first, light overrides it.
+
+   Rules carried over from the design system:
+   - every length is a rem token on a fluid root (scales to 4K)
+   - lines, not boxes; square controls; only dialogs and slide cards round
+   - one primary action per view
+
+   Product-specific rules from the brief:
+   - purple is the structural/brand color (it replaces the monochrome --ink)
+   - status palette is restrained: ok = healthy, warn = degraded/rebuilding,
+     bad = failed/data at risk, flow = data in motion. Never color alone:
+     every status also carries an icon and a word.
+   Slide colors are documented in docs/design-tokens.md.
+   ===================================================================== */
+
+:root {
+  /* neutral ramp (dark): cool grey, not black-violet */
+  --bg: #14161a;
+  --bg-2: #1b1e24;
+  --bg-3: #242830;
+  --sel: #262a35;
+  --line: #2c3038;
+  --line-2: #3d424d;
+  --text: #f3f4f6;
+  --text-2: #d5d8de;
+  --muted: #a3a9b4;
+  --faint: #8a919c; /* 4.6:1 or better on the dark greys (WCAG AA); was #737a86, 4.2:1 */
+  --track: #2c3038;
+  --s2: #7f8796;
+  --s3: #3a404c;
+
+  /* brand */
+  --ink: #7855fa;
+  --ink-hover: #8a6cfb;
+  --ink-text: #ffffff;
+  --ink-soft: rgba(120, 85, 250, 0.16);
+  --ink-line: rgba(120, 85, 250, 0.55);
+  --ink-fg: #a993ff; /* purple used as text on the page background */
+  /* the accent: only for "selected" and the one thing the current step is about */
+  --accent: var(--ink);
+  /* parts drawn in diagrams, so the brand purple is not used for everything */
+  --part-cvm: #5b6ee1;
+  --part-cvm-text: #ffffff;
+  --part-data: #8a93a6;
+  /* data blocks: eight tints from neutral grey to blue, so copies of one piece can be matched */
+  --blk-0: #6b7385; --blk-1: #5f6f91; --blk-2: #546c9d; --blk-3: #4a68a9; --blk-4: #4064b5;
+  --blk-5: #3a5fc0; --blk-6: #3557b0; --blk-7: #2f4f9e;
+
+  /* status (each paired with an icon + label in the UI) */
+  --ok: #3fcf83;
+  --ok-bg: rgba(63, 207, 131, 0.12);
+  --warn: #f3b43f;
+  --warn-bg: rgba(243, 180, 63, 0.13);
+  --bad: #ff6b6b;
+  --bad-bg: rgba(255, 107, 107, 0.13);
+  --flow: #5aaeff;
+  --flow-bg: rgba(90, 174, 255, 0.14);
+  /* design-system aliases */
+  --good: var(--ok);
+  --good-bg: var(--ok-bg);
+
+  /* slide (landing page) */
+  --slide-bg: #050507;
+  --slide-outer: #33227f;
+  --slide-outer-line: #4a37a6;
+  --slide-card: #1f1458;
+  --slide-card-hover: #2c1f75;
+  --slide-svc: #5235cf;
+  --slide-svc-hover: #6447e6;
+  --slide-nci: #7855fa;
+  --slide-nci-hover: #6a45f0;
+  --slide-gray: #e2e2e7;
+  --slide-gray-hover: #f0f0f4;
+  --slide-gray-text: #16161b;
+  --slide-text: #ffffff;
+  --slide-sub: rgba(255, 255, 255, 0.74);
+
+  --shadow: 0 0 0 1px var(--line-2), 0 24px 64px -16px rgba(0, 0, 0, 0.7);
+  --overlay: rgba(4, 4, 8, 0.6);
+
+  /* type */
+  /* Nutanix faces: Montserrat (main: titles, labels, numbers), Arial (alternate: running text, small print) */
+  --font-head: 'Montserrat', Arial, Helvetica, sans-serif;
+  --font-alt: Arial, Helvetica, sans-serif;
+  --font: var(--font-alt);
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-11: 0.6875rem;
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-15: 0.9375rem;
+  --fs-16: 1rem;
+  --fs-18: 1.125rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-28: 1.75rem;
+  --fs-36: 2.25rem;
+  --fs-44: 2.75rem;
+
+  /* space (4px grid at 16px root) */
+  --sp-px: 0.0625rem;
+  --sp-0h: 0.125rem;
+  --sp-1: 0.25rem;
+  --sp-1h: 0.375rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-7: 1.75rem;
+  --sp-8: 2rem;
+  --sp-10: 2.5rem;
+  --sp-12: 3rem;
+  --sp-16: 4rem;
+
+  /* controls & layout */
+  --h-sm: 2rem;
+  --h-md: 2.25rem;
+  --h-lg: 2.75rem;
+  --radius: 6px; /* cards and boxes */
+  --radius-sm: 4px; /* chips, buttons, inputs */
+  --radius-slide: 0.875rem;
+  --bar-h: 3.5rem;
+  --rail-w: 19.5rem;
+  --ctl-w: 17rem;
+  --main-max: 52rem;
+  --measure: 46rem;
+  --gutter: 2rem;
+  --frame: calc(var(--main-max) + var(--rail-w) + var(--gutter) * 2 + var(--sp-10));
+  --wide: 92rem; /* one frame for the top bar, pages, the home slide and the footer */
+
+  /* motion */
+  --ease: cubic-bezier(0, 0, 0.2, 1); /* ease-out (N2-050) */
+  --t-fast: 160ms;
+  --t-med: 160ms;
+  --t-slow: 420ms;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f5f7;
+  --bg-2: #ffffff;
+  --bg-3: #eceef2;
+  --sel: #eef0fb;
+  --line: #e3e6eb;
+  --line-2: #cfd4dc;
+  --text: #111318;
+  --text-2: #3a3f4a;
+  --muted: #5f6673;
+  --faint: #646b78; /* 4.6:1 or better on the page and card greys (WCAG AA); was #8d94a0, 2.8:1 */
+  --track: #e3e6eb;
+  --s2: #8a92a0;
+  --s3: #d5d9e0;
+
+  --ink: #6a45f0;
+  --ink-hover: #5a35e0;
+  --ink-text: #ffffff;
+  --ink-soft: rgba(106, 69, 240, 0.1);
+  --ink-line: rgba(106, 69, 240, 0.5);
+  --ink-fg: #5a35e0;
+  --part-cvm: #4c5fd5;
+  --part-data: #8a93a6;
+
+  --ok: #12783a; /* 4.8:1 or better on the page, card and selection greys (WCAG AA); was #13803f */
+  --ok-bg: #effbf3;
+  --warn: #a35a00;
+  --warn-bg: #fff7e8;
+  --bad: #c42a1c;
+  --bad-bg: #fef2f2;
+  --flow: #1a62c9;
+  --flow-bg: #edf4ff;
+
+  --slide-bg: #f6f5fa;
+  --slide-outer: #3a2a8c;
+  --slide-outer-line: #4b3aa8;
+  --slide-card: #22175e;
+  --slide-card-hover: #2f2280;
+  --slide-gray: #e4e3ea;
+  --slide-gray-hover: #ecebf2;
+
+  --shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 16px 48px -12px rgba(9, 9, 11, 0.18);
+  --overlay: rgba(9, 9, 11, 0.4);
+  color-scheme: light;
+}

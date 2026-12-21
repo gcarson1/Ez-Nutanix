@@ -1,44 +1,27 @@
 /* Disaster Recovery module (prefix dr-) */
-.diagram .dr-link { fill: none; stroke-width: 2.5; }
-.diagram .dr-link.ok { stroke: var(--ok); }
-.diagram .dr-link.flow { stroke: var(--flow); stroke-dasharray: 8 5; }
-.diagram .dr-link.bad { stroke: var(--bad); stroke-dasharray: 3 4; }
-.diagram .dr-link.broken { opacity: 0.45; }
-.diagram .dr-mk.ok { fill: var(--ok); }
-.diagram .dr-mk.flow { fill: var(--flow); }
-.diagram .dr-mk.bad { fill: var(--bad); }
-.diagram .dr-wline { fill: none; stroke: var(--s2); stroke-width: 1.25; stroke-dasharray: 2 4; }
-.diagram .dr-witness { fill: var(--bg-3); stroke: var(--line-2); }
-.diagram .dr-witness.on { stroke: var(--warn); stroke-width: 2; }
+.diagram .dr-witness { fill: var(--part); }
+.diagram .dr-witness.on { fill: var(--ink); }
 .diagram .dr-person { fill: var(--warn); }
-.diagram .dr-vm { stroke-width: 1.25; }
-.diagram .dr-vm.on { fill: var(--ok-bg); stroke: var(--ok); }
-.diagram .dr-vm.off { fill: var(--bg); stroke: var(--line-2); }
-.diagram .dr-vm.boot { fill: var(--flow-bg); stroke: var(--flow); }
-.diagram .dr-vm.stopping { fill: var(--warn-bg); stroke: var(--warn); }
-.diagram .dr-vm.lost { fill: var(--bad-bg); stroke: var(--bad); }
 .diagram .dr-st { fill: var(--muted); }
 .diagram .dr-st.ok, .diagram .dr-st.on { fill: var(--ok); }
 .diagram .dr-st.warn, .diagram .dr-st.stopping { fill: var(--warn); }
 .diagram .dr-st.bad, .diagram .dr-st.lost { fill: var(--bad); }
 .diagram .dr-st.flow, .diagram .dr-st.boot { fill: var(--flow); }
-.diagram .dr-slot { fill: none; stroke: var(--line); stroke-width: 1; }
+.diagram .dr-slot { fill: var(--card); }
 .diagram .dr-cell.both { fill: var(--ink); }
 .diagram .dr-cell.here { fill: var(--warn); }
-.diagram .dr-cell.lost { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 3 2; }
-.diagram .dr-cell.snap { stroke: var(--text); stroke-width: 2; }
-.diagram .dr-ship { fill: var(--bg); stroke: var(--flow); stroke-width: 1.5; }
-.diagram .dr-dot { fill: var(--ink); stroke: var(--bg); stroke-width: 1.5; }
-.diagram .dr-dot.ok { fill: var(--ok); }
+.diagram .dr-cell.lost { fill: var(--bad); }
+.diagram .dr-cell.snap { fill: var(--flow); } /* in the recovery point on its way */
+.diagram .dr-ship { fill: var(--card); rx: 5px; }
 .diagram .dr-dim > * { opacity: 0.6; }
-.diagram .dr-dim > .node-box { opacity: 1; }
-.diagram .dr-card { fill: var(--bg); stroke: var(--line-2); }
-.diagram .dr-card.on { stroke: var(--ink); stroke-width: 1.5; }
+.diagram .dr-dim > :is(.node-box, :has(.node-box)) { opacity: 1; }
+.diagram .dr-card { fill: var(--part); }
+.diagram .dr-card.on { fill: var(--ink); }
 .diagram .dr-axis { stroke: var(--line-2); stroke-width: 2; }
 .diagram .dr-axis.sync { stroke: var(--ok); }
 .diagram .dr-tick { stroke-width: 3; }
 .diagram .dr-tick.got { stroke: var(--ink); }
 .diagram .dr-tick.wait { stroke: var(--flow); }
-.diagram .dr-tick.lost { stroke: var(--bad); stroke-dasharray: 3 2; }
-.diagram .dr-gap { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1.25; }
+.diagram .dr-tick.lost { stroke: var(--bad); }
+.diagram .dr-gap { fill: var(--warn-bg); stroke: none; }
 .diagram .dr-fail { stroke: var(--bad); stroke-width: 2.5; }

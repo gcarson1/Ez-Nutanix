@@ -7,7 +7,9 @@ import { useEnum } from '../../../state/route';
 import { brisk, paced, readSecs, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, Tip } from '../../components/controls';
 import { Choice, Kpis, Show } from '../../components/show';
+import { Camera, type Shot } from '../../components/camera';
 import { CvmBox } from '../../components/parts';
+import { Trail, type TrailTone } from '../../components/trail';
 import {
   DP_NODES,
   localitySequence,
@@ -24,7 +26,6 @@ import {
 } from '../../../engine/datapath';
 import type { RF } from '../../../engine/rules';
 import { ExternalPath } from './external';
-import './style.css';
 
 type Mode = 'wr' | 'ws' | 'rd' | 'loc';
 const MODES: readonly Mode[] = ['wr', 'ws', 'rd', 'loc'];
@@ -83,29 +84,7 @@ function hopPoints(h: Hop, vmNode: number): [number, number][] {
   ];
 }
 
-function along(pts: [number, number][], f: number): [number, number] {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  const total = seg.reduce((a, b) => a + b, 0);
-  let d = Math.max(0, Math.min(1, f)) * total;
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? d / seg[i] : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-}
-
-const HOP_CLS: Record<Hop['kind'], string> = {
-  io: 'dp-hop io',
-  replicate: 'dp-hop rep',
-  ack: 'dp-hop ack',
-  drain: 'dp-hop drain',
-  read: 'dp-hop io',
-  'network-read': 'dp-hop rep',
-  tier: 'dp-hop drain',
-};
+const HOP_TONE: Record<Hop['kind'], TrailTone> = { io: 'flow', replicate: 'alt', ack: 'ok', drain: 'ink', read: 'flow', 'network-read': 'flow', tier: 'ink' };
 
 /** Nodes whose CVM takes part in this step: an active place or the end of an arrow. */
 function takingPart(step: DpStep, vmNode: number): Set<number> {
@@ -118,7 +97,19 @@ function takingPart(step: DpStep, vmNode: number): Set<number> {
 
 const isAt = (list: Place[], p: Place) => list.some((q) => q.at === p.at && ('node' in q ? q.node : -1) === ('node' in p ? p.node : -1));
 
-function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: number; rf: RF; mode: Mode; cache: CacheState }) {
+/** The camera frames what takes part in each step: the nodes, from the highest to the lowest part in play. */
+export function shotsFor(steps: readonly DpStep[]): Shot[] {
+  const shot = (step: DpStep, at: number): Shot => {
+    const nodes = [...takingPart(step, 0)];
+    const ys = [...step.active.map((p) => anchor(p, 0)[1]), ...step.hops.flatMap((h) => hopPoints(h, 0).map((p) => p[1]))];
+    const [a, b] = [nx(Math.min(...nodes)) - 8, nx(Math.max(...nodes)) + NW + 8];
+    const y = Math.max(0, Math.min(...ys) - 80);
+    return { at, box: { x: a, y, w: b - a, h: Math.min(H, Math.max(...ys) + 50) - y } };
+  };
+  return [{ at: 0 }, ...steps.slice(1).map((step, k) => shot(step, k + 1)), { at: steps.length - 0.35 }];
+}
+
+function PathDiagram({ step, frac, rf, mode, cache, shots }: { step: DpStep; frac: number; rf: RF; mode: Mode; cache: CacheState; shots: readonly Shot[] }) {
   const vmNode = 0;
   const part = takingPart(step, vmNode);
   const label = mode === 'rd' ? 'Read path' : mode === 'ws' ? 'Sequential write path' : 'Random write path';
@@ -127,13 +118,7 @@ function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: numb
   const remoteNode = replicaTargets(2, SEED)[0];
   return (
     <svg class="diagram dp-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}, RF${rf}: ${step.title}`}>
-      <defs>
-        {['io', 'rep', 'ack', 'drain'].map((k) => (
-          <marker key={k} id={`dp-ar-${k}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 z" class={`dp-mk ${k}`} />
-          </marker>
-        ))}
-      </defs>
+     <Camera shots={shots} w={W} h={H}>
       <rect x={X0} y={NET_Y - 16} width={W - X0 * 2} height={24} class="bg3" />
       <text x={W - X0 - 8} y={NET_Y + 1} text-anchor="end" class="muted d-fine">
         Cluster network
@@ -166,7 +151,7 @@ function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: numb
               Node {n + 1}
             </text>
             {n === vmNode ? (
-              <g>
+              <g class={isAt(step.active, { at: 'vm' }) ? 'lit' : undefined}>
                 <rect x={x + 10} y={Y.vm} width={NW - 20} height={BOX_H.vm} class={`vm ${isAt(step.active, { at: 'vm' }) ? 'hl' : ''}`} />
                 <text class="d-title" x={x + 18} y={Y.vm + 23} style={{ fontWeight: 600 }}>
                   App VM
@@ -174,7 +159,7 @@ function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: numb
                 {step.acked && (
                   <g>
                     <rect x={x + NW - 74} y={Y.vm + 8} width={56} height={18} class="ok-fill" />
-                    <text class="d-fine" x={x + NW - 46} y={Y.vm + 21} text-anchor="middle" style={{ fontWeight: 700, fill: '#08130c' }}>
+                    <text class="d-fine" x={x + NW - 46} y={Y.vm + 21} text-anchor="middle" style={{ fontWeight: 700, fill: 'var(--on-flow)' }}>
                       ✓ ACK
                     </text>
                   </g>
@@ -182,7 +167,7 @@ function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: numb
                 {mode === 'rd' && step.id === 'return' && (
                   <g>
                     <rect x={x + NW - 82} y={Y.vm + 8} width={64} height={18} class="ok-fill" />
-                    <text class="d-fine" x={x + NW - 50} y={Y.vm + 21} text-anchor="middle" style={{ fontWeight: 700, fill: '#08130c' }}>
+                    <text class="d-fine" x={x + NW - 50} y={Y.vm + 21} text-anchor="middle" style={{ fontWeight: 700, fill: 'var(--on-flow)' }}>
                       ✓ DATA
                     </text>
                   </g>
@@ -221,18 +206,10 @@ function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: numb
           </g>
         );
       })}
-      {step.hops.map((h, i) => {
-        const pts = hopPoints(h, vmNode);
-        const cls = HOP_CLS[h.kind];
-        const mk = cls.split(' ')[1];
-        const [dx, dy] = along(pts, frac);
-        return (
-          <g key={i}>
-            <polyline points={pts.map((p) => p.join(',')).join(' ')} class={cls} marker-end={`url(#dp-ar-${mk})`} />
-            <circle cx={dx} cy={dy} r={5} class={`dp-dot ${mk}`} />
-          </g>
-        );
-      })}
+      {step.hops.map((h, i) => (
+        <Trail key={i} path={hopPoints(h, vmNode)} p={Math.max(1e-3, frac)} tone={HOP_TONE[h.kind]} w={6} />
+      ))}
+     </Camera>
     </svg>
   );
 }
@@ -240,21 +217,22 @@ function PathDiagram({ step, frac, rf, mode, cache }: { step: DpStep; frac: numb
 function CopyTile({ x, y, n }: { x: number; y: number; n: number }) {
   return (
     <g>
-      <rect x={x} y={y} width={26} height={18} class="ink-fill" />
-      <text x={x + 13} y={y + 13} text-anchor="middle" class="mono d-fine" style={{ fill: '#fff', fontWeight: 600 }}>
+      <rect x={x} y={y} width={26} height={18} rx={4} class="ink-fill" />
+      <text x={x + 13} y={y + 13} text-anchor="middle" class="mono d-fine" style={{ fill: 'var(--ink-text)', fontWeight: 600 }}>
         #{n}
       </text>
     </g>
   );
 }
 
-function LocalityDiagram({ f }: { f: LocalityFrame }) {
+function LocalityDiagram({ f, p }: { f: LocalityFrame; /** how far along its line the read, or the moving VM, is */ p: number }) {
   const n = f.local.length;
   const tw = 16;
   const lw = 520;
   const lh = 230;
   const nodeX = [20, 280];
   const replicaOn = 0; // the original node keeps a copy of every extent
+  const vmAt = f.phase === 'migrate' && p < 1 ? 0 : f.vmNode; // it appears on the other node when its line lands
   const tileX = (node: number, e: number) => nodeX[node] + 10 + e * (tw + 8) + tw / 2;
   const readPts: [number, number][] | null =
     f.read === null
@@ -270,8 +248,8 @@ function LocalityDiagram({ f }: { f: LocalityFrame }) {
           <text class="d-label" x={x + 10} y={38} style={{ fontWeight: 600 }}>
             Node {i + 1}
           </text>
-          {f.vmNode === i ? (
-            <g>
+          {vmAt === i ? (
+            <g class="lit">
               <rect x={x + 10} y={50} width={200} height={34} class="vm hl" />
               <text class="d-label" x={x + 20} y={72} style={{ fontWeight: 600 }}>
                 App VM
@@ -279,7 +257,7 @@ function LocalityDiagram({ f }: { f: LocalityFrame }) {
             </g>
           ) : (
             <text x={x + 20} y={72} class="faint d-sub">
-              {f.phase === 'before' || i === 1 ? '' : 'VM moved away'}
+              {f.phase === 'before' || i === 1 || vmAt === 0 ? '' : 'VM moved away'}
             </text>
           )}
           <rect x={x + 10} y={96} width={200} height={14} class="dp-cvm" />
@@ -300,15 +278,8 @@ function LocalityDiagram({ f }: { f: LocalityFrame }) {
       <text x={505} y={224} text-anchor="end" class="muted d-fine">
         Network
       </text>
-      {readPts && <polyline points={readPts.map((p) => p.join(',')).join(' ')} class={`dp-hop ${f.readRemote ? 'rep' : 'io'}`} marker-end={`url(#dp-lar-${f.readRemote ? 'rep' : 'io'})`} />}
-      {f.phase === 'migrate' && <path d={`M ${nodeX[0] + 210} 67 H ${nodeX[1] + 10}`} class="dp-hop ack" marker-end="url(#dp-lar-ack)" />}
-      <defs>
-        {['io', 'rep', 'ack'].map((k) => (
-          <marker key={k} id={`dp-lar-${k}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 z" class={`dp-mk ${k}`} />
-          </marker>
-        ))}
-      </defs>
+      {readPts && <Trail path={readPts} p={p} tone={f.readRemote ? 'alt' : 'flow'} w={6} />}
+      {f.phase === 'migrate' && <Trail path={[[nodeX[0] + 210, 67], [nodeX[1] + 10, 67]]} p={p} tone="ok" />}
     </svg>
   );
 }
@@ -325,22 +296,22 @@ function legendFor(mode: Mode) {
     return [
       { color: 'var(--ink)', label: 'Copy on the VM’s node' },
       { color: 'var(--s2)', label: 'Copy on another node' },
-      { color: 'var(--line-2)', dashed: true, label: 'Not on this node yet' },
-      { color: 'var(--ink-fg)', label: 'Local read' },
-      { color: 'var(--flow)', dashed: true, label: 'Remote read over the network' },
+      { color: 'var(--line-2)', label: 'Not on this node yet' },
+      { color: 'var(--flow)', label: 'Local read' },
+      { color: 'var(--flow-alt)', label: 'Remote read over the network' },
       { color: 'var(--ok)', label: 'VM live-migrates' },
     ];
   if (mode === 'rd')
     return [
-      { color: 'var(--ink-fg)', label: 'Read request' },
+      { color: 'var(--flow)', label: 'Read request' },
       { color: 'var(--ok)', label: 'Data found and returned' },
-      { color: 'var(--faint)', dashed: true, label: 'Checked, not there' },
+      { color: 'var(--faint)', label: 'Checked, not there' },
     ];
   return [
-    { color: 'var(--ink-fg)', label: 'Write on its way' },
-    { color: 'var(--flow)', dashed: true, label: 'Copy sent to another CVM' },
+    { color: 'var(--flow)', label: 'Write on its way' },
+    { color: 'var(--flow-alt)', label: 'Copy sent to another CVM' },
     { color: 'var(--ok)', label: 'Acknowledgement' },
-    { color: 'var(--s2)', dashed: true, label: mode === 'ws' ? 'Data tiered in the background (ILM)' : 'Background move (OpLog drain, ILM tiering)' },
+    { color: 'var(--ink)', label: mode === 'ws' ? 'Data tiered in the background (ILM)' : 'Background move (OpLog drain, ILM tiering)' },
     { color: 'var(--ink)', label: 'Stored copy (#1, #2…)' },
   ];
 }
@@ -378,6 +349,7 @@ function HciPath({ where }: { where: ComponentChildren }) {
   const cache: CacheState = { single: ['B'], multi: ['A'] };
 
   const steps = useMemo(() => (mode === 'rd' ? readSequence({ source: 'local', seed: SEED }) : mode === 'loc' ? [] : writeSequence({ rf, kind: mode === 'ws' ? 'sequential' : 'random', seed: SEED })), [mode, rf]);
+  const shots = useMemo(() => (steps.length ? shotsFor(steps) : []), [steps]);
   const frames = useMemo(() => localitySequence({ extents: 8, seed: SEED }), []);
   const len = mode === 'loc' ? frames.length : steps.length;
   const paceSteps = useMemo(
@@ -464,7 +436,7 @@ function HciPath({ where }: { where: ComponentChildren }) {
         </>
       }
     >
-      <div class="diagram-scroll">{mode === 'loc' ? <LocalityDiagram f={f} /> : <PathDiagram step={step} frac={frac} rf={rf} mode={mode} cache={cache} />}</div>
+      <div class="diagram-scroll">{mode === 'loc' ? <LocalityDiagram f={f} p={Math.min(1, Math.max(1e-3, (clock.t - i) * 2))} /> : <PathDiagram step={step} frac={frac} rf={rf} mode={mode} cache={cache} shots={shots} />}</div>
       <Legend items={legendFor(mode)} />
       <PlayBar clock={clock} label="Data path animation" extra={<Illus why={WHY[mode]} />} />
     </Show>

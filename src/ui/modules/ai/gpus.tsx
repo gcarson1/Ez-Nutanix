@@ -6,7 +6,8 @@ import type { ComponentChildren } from 'preact';
 import { useEnum } from '../../../state/route';
 import { NodeFrame } from '../../components/parts';
 import { Choice, prog } from '../../components/show';
-import { Box, Gpu, Preview, Story, W, fly, pts, ramp, type Pt, type StoryStep } from './kit';
+import { Capsule, Fly, Trip } from '../../components/trail';
+import { Box, Gpu, Preview, Story, W, pts, ramp, type Pt, type StoryStep } from './kit';
 
 const GB = 80; // one GPU's memory in every scene here
 
@@ -58,7 +59,7 @@ const slPath = (i: number): Pt[] => {
     [270, cy],
     [270, 34],
     [px, 34],
-    [px, 109],
+    [px, SL_NODE.y],
   ];
 };
 
@@ -75,7 +76,7 @@ function SliceScene({ top }: { top: ComponentChildren }) {
       why="Example sizes: an 80 GB GPU cut into four 20 GB slices, and example models. The slice sizes on offer depend on the GPU model, and a vGPU is another way to give a model part of a GPU."
       legend={[
         { color: 'var(--ink)', label: 'GPU memory in use' },
-        { color: 'var(--ink-line)', label: 'Taken but idle', dashed: true },
+        { color: 'var(--ink-line)', label: 'Taken but idle' },
       ]}
       kpis={(t, phase) => {
         const on = TENANTS.filter((m) => t >= m.go + SL_FLIGHT);
@@ -180,17 +181,9 @@ function SliceScene({ top }: { top: ComponentChildren }) {
                 )}
               </g>
             </NodeFrame>
-            {TENANTS.map((m, i) => {
-              const p = fly(t, m.go, m.go + SL_FLIGHT, slPath(i));
-              return (
-                p && (
-                  <g key={m.t}>
-                    <polyline points={pts(slPath(i))} class="ai-load" />
-                    <rect class="ai-model" x={p[0] - 9} y={p[1] - 9} width={18} height={18} rx={3} />
-                  </g>
-                )
-              );
-            })}
+            {TENANTS.map((m, i) => (
+              <Fly key={m.t} t={t} a={m.go} b={m.go + SL_FLIGHT} path={slPath(i)} tone="ink" />
+            ))}
           </svg>
         );
       }}
@@ -278,19 +271,17 @@ function MultiScene({ top }: { top: ComponentChildren }) {
       }}
     >
       {(t, phase) => {
-        const load = fly(t, 0.5, 1.7, [
+        const load = <Fly t={t} a={0.5} b={1.7} path={[
           [226, 76],
           [262, 76],
           [262, 151],
           [300, 151],
-        ]);
+        ]} tone="ink" />;
         const gb = (k: number) => (phase === 0 ? (k === 0 ? GB * prog(t, 1.7, 2.3) : 0) : ramp(t, MG_SPLIT.a, MG_SPLIT.b, k === 0 ? GB : 0, MG_NEED / 4));
         const split = t >= MG_SPLIT.b;
         const req = MG_REQ.find((r) => t >= r && t < r + 2 * MG_T.travel + MG_T.work);
         const worked = req === undefined ? 0 : prog(t, req + MG_T.travel, req + MG_T.travel + MG_T.work);
         const work = worked < 1 ? worked : 0; // the bars clear once the answer leaves
-        const dot = req === undefined ? null : (fly(t, req, req + MG_T.travel, MG_IN) ?? fly(t, req + MG_T.travel + MG_T.work, req + 2 * MG_T.travel + MG_T.work, MG_IN.slice().reverse() as Pt[]));
-        const back = req !== undefined && t >= req + MG_T.travel + MG_T.work;
         return (
           <svg
             class="diagram ai-svg"
@@ -310,6 +301,10 @@ function MultiScene({ top }: { top: ComponentChildren }) {
             />
             <Box x={16} y={210} w={210} h={56} t="Apps and agents" s="send prompts" />
             <polyline points={pts(MG_IN)} class="ai-wire" />
+            {load}
+            {MG_REQ.map((r) => (
+              <Trip key={r} t={t} at={r} travel={MG_T.travel} work={MG_T.work} path={MG_IN} />
+            ))}
             <NodeFrame x={MG_NODE.x} y={MG_NODE.y} w={MG_NODE.w} h={MG_NODE.h} title="gpu-node-1" status="four 80 GB GPUs">
               <g>
                 <rect class="ai-pod" x={300} y={56} width={624} height={36} rx={4} />
@@ -345,8 +340,6 @@ function MultiScene({ top }: { top: ComponentChildren }) {
                 })}
               </g>
             </NodeFrame>
-            {load && <rect class="ai-model" x={load[0] - 9} y={load[1] - 9} width={18} height={18} rx={3} />}
-            {dot && <circle cx={dot[0]} cy={dot[1]} r={6} class={back ? 'ai-ans' : 'ai-req'} />}
           </svg>
         );
       }}
@@ -393,28 +386,23 @@ const ND_BACK: Pt[] = [
   [131, 195],
 ];
 /** Where request r is at t: on its way in, working in a stage (0..2), hopping, or coming back. */
-function ndAt(t: number, sent: number): { p: Pt; stage?: number; work?: number; answer?: boolean } | null {
+function ndAt(t: number, sent: number): { path?: Pt[]; f?: number; stage?: number; work?: number; answer?: boolean } | null {
   let a = sent;
   if (t < a || t >= sent + ND_LEN) return null;
-  if (t < a + ND_T.in) return { p: [246 + 26 * prog(t, a, a + ND_T.in), ND_LANE] };
+  if (t < a + ND_T.in) return { path: [[232, ND_LANE], [280, ND_LANE]], f: prog(t, a, a + ND_T.in) };
   a += ND_T.in;
   for (let s = 0; s < 3; s++) {
-    const x0 = ND_X[s] + 10;
     if (t < a + ND_T.work) {
-      const f = prog(t, a, a + ND_T.work);
-      return { p: [x0 + 10 + 176 * f, ND_LANE], stage: s, work: f };
+      return { stage: s, work: prog(t, a, a + ND_T.work) };
     }
     a += ND_T.work;
     if (s < 2) {
       if (t < a + ND_T.hop)
-        return {
-          p: [ND_X[s] + ND.w - 10 + 34 * prog(t, a, a + ND_T.hop), ND_LANE],
-        };
+        return { path: [[ND_X[s] + ND.w - 16, ND_LANE], [ND_X[s + 1] + 16, ND_LANE]], f: prog(t, a, a + ND_T.hop) };
       a += ND_T.hop;
     }
   }
-  const p = fly(t, a, a + ND_T.back, ND_BACK);
-  return p && { p, answer: true };
+  return { path: ND_BACK, f: prog(t, a, a + ND_T.back), answer: true };
 }
 
 function NodesScene({ top }: { top: ComponentChildren }) {
@@ -454,13 +442,13 @@ function NodesScene({ top }: { top: ComponentChildren }) {
       }}
     >
       {(t, phase) => {
-        const load = fly(t, 0.5, 1.6, [
+        const load = <Fly t={t} a={0.5} b={1.6} path={[
           [246, 52],
           [254, 52],
           [254, 100],
           [370, 100],
           [370, 220],
-        ]);
+        ]} tone="ink" />;
         const gb = (n: number) => (phase === 0 ? (n === 0 ? GB * prog(t, 1.6, 2.2) : 0) : ramp(t, ND_SPLIT.a, ND_SPLIT.b, n === 0 ? GB : 0, ND_NEED / 6));
         const split = t >= ND_SPLIT.b;
         const reqs = ND_REQ.map((r) => ndAt(t, r));
@@ -491,13 +479,17 @@ function NodesScene({ top }: { top: ComponentChildren }) {
             <Preview x={856} y={24} />
             <Box x={16} y={139} w={230} h={56} t="Apps and agents" s="send prompts" />
             <line class="ai-wire" x1={246} x2={262} y1={ND_LANE} y2={ND_LANE} />
-            <polyline points={pts(ND_BACK)} class="ai-net" />
+            <polyline points={pts(ND_BACK)} class="ai-wire" />
+            {load}
+            {reqs.map((r, k) => r?.path && <Capsule key={k} path={r.path} f={r.f!} tone={r.answer ? 'ok' : 'flow'} />)}
+            {ND_X.slice(1).map((x, n) => (
+              <line key={x} class="ai-wire" x1={ND_X[n] + ND.w} x2={x} y1={ND_LANE} y2={ND_LANE} />
+            ))}
             {ND_X.map((x, n) => {
               const full = phase === 0 && n === 0 && t >= 2.2;
               const w = split ? workAt(n) : 0;
               return (
                 <g key={n}>
-                  {n < 2 && <line class="ai-wire" x1={x + ND.w} x2={ND_X[n + 1]} y1={ND_LANE} y2={ND_LANE} />}
                   <NodeFrame x={x} y={ND.y} w={ND.w} h={ND.h} title={`gpu-node-${n + 1}`} status={full ? `✕ ${ND_NEED - 2 * GB} GB left over` : undefined} tone={full ? 'bad' : undefined}>
                     <g>
                       <rect class="ai-pod" x={x + 10} y={ND.y + 26} width={196} height={38} rx={4} />
@@ -530,8 +522,6 @@ function NodesScene({ top }: { top: ComponentChildren }) {
                 </g>
               );
             })}
-            {load && <rect class="ai-model" x={load[0] - 9} y={load[1] - 9} width={18} height={18} rx={3} />}
-            {reqs.map((r, k) => r && <circle key={k} cx={r.p[0]} cy={r.p[1]} r={6} class={r.answer ? 'ai-ans' : 'ai-req'} />)}
           </svg>
         );
       }}
@@ -588,7 +578,6 @@ function HibernateScene({ top }: { top: ComponentChildren }) {
         {
           color: 'var(--line-2)',
           label: 'Hibernated: configuration kept',
-          dashed: true,
         },
       ]}
       kpis={(t) => {

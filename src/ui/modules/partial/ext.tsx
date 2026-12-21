@@ -10,6 +10,7 @@ import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/cont
 import { Icon } from '../../components/Icon';
 import { Logo, type Vendor } from '../../components/logos';
 import { Kpis, Points, Show, ease, phaseAt, prog, type Point } from '../../components/show';
+import { Stream, Trail, type Pt } from '../../components/trail';
 
 /** The supported arrays, each with the technology Nutanix uses to reach it (EXT-1 to EXT-3, EXT-6, EXT-15). */
 const ARRAYS: { vendor: Vendor; k: string; by: string; ga: boolean }[] = [
@@ -60,6 +61,7 @@ function ArrayTable() {
 
 const P = [0, 3.2, 6.6, 10.4, 13.8];
 const END = 17.2;
+const N4_VMS = 12; // node 4 is in: its VMs are the next thing to look at
 const NODE_IN = [0.6, 1.1, 1.6];
 const NODE4_IN = 10.6;
 const LINK_IN = P[1];
@@ -133,7 +135,7 @@ function ExtDiagram({ t }: { t: number }) {
             VMs · networks · Flow Network Security · DR orchestration · the array’s storage
           </text>
           {Array.from({ length: nodes }, (_, i) => (
-            <line key={i} x1={nx(i) + NW / 2} x2={nx(i) + NW / 2} y1={PC_H} y2={NODE_Y} class="ink-stroke" stroke-dasharray="3 3" />
+            <line key={i} x1={nx(i) + NW / 2} x2={nx(i) + NW / 2} y1={PC_H} y2={NODE_Y} class="wire" />
           ))}
         </g>
       ) : (
@@ -157,10 +159,10 @@ function ExtDiagram({ t }: { t: number }) {
             </g>
           );
         const x = nx(i) + (1 - ease(k)) * 40;
-        const vmIn = i === 3 ? prog(t, 11.6, 12.0) : 1;
+        const vmIn = i === 3 ? prog(t, N4_VMS - 0.4, N4_VMS) : 1;
         return (
-          <g key={i} style={{ opacity: k }}>
-            <rect x={x} y={NODE_Y} width={NW} height={NODE_H} class={`node-box${i === 3 && t < P[4] ? ' sel' : ''}`} />
+          <g key={i} class={i === 3 && t < N4_VMS ? 'lit' : undefined} style={{ opacity: k }}>
+            <rect x={x} y={NODE_Y} width={NW} height={NODE_H} class={`node-box${i === 3 && t < N4_VMS ? ' sel' : ''}`} />
             <text class="d-label" x={x + 12} y={NODE_Y + 20} style={{ fontWeight: 600 }}>
               Node {i + 1}
             </text>
@@ -168,7 +170,7 @@ function ExtDiagram({ t }: { t: number }) {
               AHV
             </text>
             {[0, 1, 2].map((j) => (
-              <g key={j} style={{ opacity: vmIn }}>
+              <g key={j} class={latest === i * 3 + j ? 'lit' : undefined} style={{ opacity: vmIn }}>
                 <rect x={x + 12 + j * (VMW + 10)} y={NODE_Y + 30} width={VMW} height={VMH} class={`vm${latest === i * 3 + j ? ' hl' : ''}`} />
                 <text x={x + 12 + j * (VMW + 10) + VMW / 2} y={NODE_Y + 46} text-anchor="middle" class="muted d-fine">
                   VM
@@ -176,7 +178,7 @@ function ExtDiagram({ t }: { t: number }) {
               </g>
             ))}
             <rect x={x + 12} y={NODE_Y + 64} width={NW - 24} height={20} class="cvm" />
-            <text x={x + 20} y={NODE_Y + 78} class="xs-on-ink d-sub">
+            <text x={x + 20} y={NODE_Y + 78} class="on-cvm d-sub">
               Controller VM (CVM)
             </text>
             <rect x={x + 12} y={NODE_Y + 92} width={30} height={12} class="disk" />
@@ -193,8 +195,24 @@ function ExtDiagram({ t }: { t: number }) {
           {Array.from({ length: nodes }, (_, i) => {
             const l = i === 3 ? prog(t, 11.2, 11.6) : 1;
             const cx = nx(i) + NW / 2;
-            return l > 0 && <line key={i} x1={cx} x2={cx} y1={NODE_Y + NODE_H} y2={NODE_Y + NODE_H + (NET_Y - NODE_Y - NODE_H) * l} class="xs-link" />;
+            return l > 0 && <line key={i} x1={cx} x2={cx} y1={NODE_Y + NODE_H} y2={NODE_Y + NODE_H + (NET_Y - NODE_Y - NODE_H) * l} class="wire" />;
           })}
+          {LINK_X.map((lx) => (
+            <line key={lx} x1={lx} x2={lx} y1={NET_Y + NET_H} y2={ARR_Y} class="wire" />
+          ))}
+          {flowing &&
+            Array.from({ length: nodes }, (_, i) => {
+              if (i === 3 && t < 12.0) return null;
+              const ends: Pt[] = [[nx(i) + NW / 2, NODE_Y + NODE_H], [nx(i) + NW / 2, NET_Y]];
+              return <Stream key={i} path={i % 2 ? ends.reverse() : ends} t={t + i * 0.7} w={6} n={1} />;
+            })}
+          {flowing &&
+            LINK_X.map((lx, j) => {
+              const ends: Pt[] = [[lx, NET_Y + NET_H], [lx, ARR_Y]];
+              return <Stream key={lx} path={j ? ends.reverse() : ends} t={t + j * 0.8} w={6} n={1} />;
+            })}
+          {/* the disk being mapped: from its node, through Ethernet, to its own volume */}
+          {latest >= 0 && <Trail path={[[nx(Math.floor(latest / 3)) + NW / 2, NODE_Y + NODE_H], [nx(Math.floor(latest / 3)) + NW / 2, NET_Y + NET_H / 2], [tileX(latest) + TW / 2, NET_Y + NET_H / 2], [tileX(latest) + TW / 2, ARR_Y]]} p={vols[latest]} />}
           <rect x={0} y={NET_Y} width={W * link} height={NET_H} class="xs-net" />
           <text x={12} y={NET_Y + 15} class="mono d-sub">
             Ethernet · each array’s own protocol (see Works with)
@@ -202,26 +220,8 @@ function ExtDiagram({ t }: { t: number }) {
           <text x={W - 12} y={NET_Y + 15} text-anchor="end" class="muted d-sub">
             no Fibre Channel fabric
           </text>
-          {LINK_X.map((lx) => (
-            <line key={lx} x1={lx} x2={lx} y1={NET_Y + NET_H} y2={ARR_Y} class="xs-link" />
-          ))}
         </g>
       )}
-      {flowing &&
-        Array.from({ length: nodes }, (_, i) => {
-          if (i === 3 && t < 12.0) return null;
-          const cx = nx(i) + NW / 2;
-          const f = (t * 0.8 + i * 0.29) % 1;
-          const down = i % 2 === 0;
-          const y = NODE_Y + NODE_H + (NET_Y - NODE_Y - NODE_H) * (down ? f : 1 - f);
-          return <circle key={i} cx={cx} cy={y} r={4} class="xs-io" />;
-        })}
-      {flowing &&
-        LINK_X.map((lx, j) => {
-          const f = (t * 0.8 + j * 0.5) % 1;
-          return <circle key={lx} cx={lx} cy={NET_Y + NET_H + (ARR_Y - NET_Y - NET_H) * (j ? 1 - f : f)} r={4} class="xs-io" />;
-        })}
-
       {/* the array */}
       <g style={{ opacity: arrIn }}>
         <rect x={ARR_X} y={ARR_Y} width={ARR_W} height={ARR_H} class="xs-array" rx={4} />
@@ -248,19 +248,6 @@ function ExtDiagram({ t }: { t: number }) {
           {snap > 0 ? 'One volume per VM disk, with the array’s own snapshots per disk' : 'One volume per VM disk · no datastore'}
         </text>
       </g>
-      {/* the disk being mapped: its node's link into Ethernet, and the way out to its volume, kept clear of the labels */}
-      {latest >= 0 &&
-        (() => {
-          const cx = nx(Math.floor(latest / 3)) + NW / 2;
-          const tx = tileX(latest) + TW / 2;
-          return (
-            <g>
-              <line x1={cx} x2={cx} y1={NODE_Y + NODE_H} y2={NET_Y} class="xs-map" />
-              <line x1={tx} x2={tx} y1={NET_Y + NET_H} y2={ARR_Y} class="xs-map" />
-              <circle cx={tx} cy={ARR_Y} r={3.5} class="xs-io" />
-            </g>
-          );
-        })()}
     </svg>
   );
 }
@@ -300,9 +287,8 @@ export default function ExtStorage() {
       </div>
       <Legend
         items={[
-          { color: 'var(--ink)', label: 'Controller VM (CVM), the storage client' },
-          { color: 'var(--flow)', label: 'Storage traffic' },
-          { color: 'var(--flow)', label: 'Disk-to-volume mapping', dashed: true },
+          { color: 'var(--part-cvm)', label: 'Controller VM (CVM), the storage client' },
+          { color: 'var(--flow)', label: 'Storage traffic, and a disk going to its own volume' },
           { color: 'var(--line-2)', label: 'Array snapshot' },
         ]}
       />

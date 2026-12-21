@@ -6,6 +6,7 @@
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Show, ease, phaseAt, prog } from '../../components/show';
+import { Fly } from '../../components/trail';
 
 const P = [0, 1.5, 5, 9.5];
 const END = 14;
@@ -51,7 +52,7 @@ function CompareDiagram({ t }: { t: number }) {
       <text x={L.x + 16} y={SITE_A - 18} class="muted d-fine">
         This cluster
       </text>
-      <line x1={L.x + 16} x2={L.x + L.w - 16} y1={SITE_A + 16} y2={SITE_A + 16} class="sn-lane" />
+      <line x1={L.x + 16} x2={L.x + L.w - 16} y1={SITE_A + 16} y2={SITE_A + 16} class="wire" />
       {snapIn > 0 && (
         <g style={{ opacity: snapIn }}>
           <rect x={L.x + 30} y={SITE_A} width={84} height={32} rx={3} class="sn-own" />
@@ -63,7 +64,7 @@ function CompareDiagram({ t }: { t: number }) {
       <text x={L.x + 16} y={SITE_B - 18} class="muted d-fine">
         Another site
       </text>
-      <line x1={L.x + 16} x2={L.x + L.w - 16} y1={SITE_B + 16} y2={SITE_B + 16} class="sn-lane" stroke-dasharray="4 4" />
+      <line x1={L.x + 16} x2={L.x + L.w - 16} y1={SITE_B + 16} y2={SITE_B + 16} class="wire" />
       <text x={L.x + 30} y={SITE_B + 8} class="faint d-sub">
         nothing here: a local snapshot stays on its cluster
       </text>
@@ -88,6 +89,7 @@ function CompareDiagram({ t }: { t: number }) {
           </text>
         </g>
       ))}
+      <g class={t >= P[2] ? 'lit' : undefined}>
       <rect x={R.x + 156} y={60} width={R.w - 172} height={88} rx={4} class={`sn-policy${t >= P[2] ? ' on' : ''}`} />
       <text class="d-label" x={R.x + 170} y={82} style={{ fontWeight: 600 }}>
         Protection policy
@@ -101,14 +103,15 @@ function CompareDiagram({ t }: { t: number }) {
       <text x={R.x + 170} y={138} class="muted d-sub">
         used by recovery plans for failover
       </text>
+      </g>
       <text x={R.x + 16} y={SITE_A - 18} class="muted d-fine">
         This site
       </text>
-      <line x1={R.x + 16} x2={R.x + R.w - 16} y1={SITE_A + 16} y2={SITE_A + 16} class="sn-lane" />
+      <line x1={R.x + 16} x2={R.x + R.w - 16} y1={SITE_A + 16} y2={SITE_A + 16} class="wire" />
       <text x={R.x + 16} y={SITE_B - 18} class="muted d-fine">
         Other site
       </text>
-      <line x1={R.x + 16} x2={R.x + R.w - 16} y1={SITE_B + 16} y2={SITE_B + 16} class="sn-lane" />
+      <line x1={R.x + 16} x2={R.x + R.w - 16} y1={SITE_B + 16} y2={SITE_B + 16} class="wire" />
       {RP_AT.map((a, k) => {
         const f = ease(prog(t, a, a + 0.5));
         if (f <= 0) return null;
@@ -125,7 +128,7 @@ function CompareDiagram({ t }: { t: number }) {
                 3 VMs
               </text>
             </g>
-            {rep > 0 && rep < 1 && <circle cx={RP_X(k) + 39} cy={SITE_A + 32 + (SITE_B - SITE_A - 32) * ease(rep)} r={5} class="sn-rep-dot" />}
+            <Fly t={t} a={REP_AT(k)} b={REP_AT(k) + 0.8} path={[[RP_X(k) + 39, SITE_A + 32], [RP_X(k) + 39, SITE_B]]} />
             {rep >= 1 && (
               <g>
                 <rect x={RP_X(k)} y={SITE_B} width={78} height={32} rx={3} class="sn-copy" />

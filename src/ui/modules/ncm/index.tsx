@@ -29,7 +29,7 @@ import { paced, stepsFrom, useClock, useRestartOn } from '../../components/clock
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Icon } from '../../components/Icon';
 import { Choice, Kpis, Points, Show, ease, phaseAt, prog, type Point, Tabs } from '../../components/show';
-import './style.css';
+import { Trail, Wall, bounced, type Pt } from '../../components/trail';
 
 type Line = { tone: Tone | 'ink'; k: string; text: string };
 
@@ -193,7 +193,7 @@ function AiOps() {
         items={[
           { color: 'var(--ink-line)', label: 'Normal for each hour (learned)' },
           { color: 'var(--text)', label: 'CPU this week' },
-          { color: 'var(--s2)', dashed: true, label: `Fixed ${FIXED}% alarm` },
+          { color: 'var(--s2)', label: `Fixed ${FIXED}% alarm` },
           { color: 'var(--bad)', label: 'Flagged as unusual' },
         ]}
       />
@@ -246,26 +246,13 @@ const QY = 236;
 const QW = 648;
 const TILE = { w: 74, h: 60, dx: 80, dy: 68 };
 
-type XY = [number, number];
-const pt = (pts: XY[], f: number): XY => {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  let d = Math.max(0, Math.min(1, f)) * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? d / seg[i] : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-};
 const reqR = BOX.req.x + BOX.req.w;
 const chkR = BOX.chk.x + BOX.chk.w;
-const TO_CHECK: XY[] = [[reqR, LANE], [BOX.chk.x, LANE]];
-const TO_APPROVAL: XY[] = [[chkR, LANE], [DET.a, LANE], [DET.a, DET.y], [APR.x, DET.y]];
-const FROM_APPROVAL: XY[] = [[APR.x + APR.w, DET.y], [DET.b, DET.y], [DET.b, LANE], [CL.x, LANE]];
-const STRAIGHT: XY[] = [[chkR, LANE], [CL.x, LANE]];
-const poly = (pts: XY[]) => pts.map(([x, y]) => `${x},${y}`).join(' ');
+const TO_CHECK: Pt[] = [[reqR, LANE], [BOX.chk.x, LANE]];
+const TO_APPROVAL: Pt[] = [[chkR, LANE], [DET.a, LANE], [DET.a, DET.y], [APR.x, DET.y]];
+const FROM_APPROVAL: Pt[] = [[APR.x + APR.w, DET.y], [DET.b, DET.y], [DET.b, LANE], [CL.x, LANE]];
+const STRAIGHT: Pt[] = [[chkR, LANE], [CL.x, LANE]];
+const poly = (pts: Pt[]) => pts.map(([x, y]) => `${x},${y}`).join(' ');
 
 function Provision({ i, t }: { i: number; t: number }) {
   const r = RUN[i];
@@ -278,13 +265,8 @@ function Provision({ i, t }: { i: number; t: number }) {
   };
   const now = (s: ProvStep['id']) => !at.done && id === s;
 
-  // the request token, drawn only while it travels
-  let token: { at: XY; bad?: boolean } | null = null;
-  const move = (pts: XY[], f: number, bad = false) => (f > 0 && f < 1 ? { at: pt(pts, ease(f)), bad } : null);
-  if (now('policy')) token = move(TO_CHECK, prog(at.frac, 0, 0.55));
-  else if (now('refused')) token = move([...TO_CHECK].reverse(), prog(at.frac, 0, 0.5), true);
-  else if (now('approve')) token = move(TO_APPROVAL, prog(at.frac, 0, 0.35));
-  else if (now('create')) token = move(v.needsApproval ? FROM_APPROVAL : STRAIGHT, prog(at.frac, 0, 0.3));
+  // how far the request has drawn its way: each leg stays until the next request, so the route it took can be read
+  const leg = (s: ProvStep['id'], share: number) => (past(s) ? 1 : now(s) ? ease(prog(at.frac, 0, share)) : 0);
 
   const checked = past('policy');
   const refused = checked && !v.ok;
@@ -323,23 +305,23 @@ function Provision({ i, t }: { i: number; t: number }) {
 
   return (
     <svg class="diagram" viewBox={`0 0 ${W} 310`} role="img" aria-label={`Request ${i + 1} of ${RUN.length} from project ${p.label}: ${item.label} at size ${r.size}. ${v.ok ? `It fits the quota${v.needsApproval ? ', the optional approval policy holds it for an admin,' : ' and skips the optional approval,'} and it is created.` : 'It is over the quota: Prism Central blocks the provisioning action and shows the violation details and the reason.'}`}>
-      <defs>
-        <marker id="ss-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" class="ss-mk" />
-        </marker>
-      </defs>
-      <line x1={reqR + 4} x2={BOX.chk.x - 6} y1={LANE} y2={LANE} class="ss-arrow" marker-end="url(#ss-ar)" />
-      <line x1={chkR + 4} x2={CL.x - 6} y1={LANE} y2={LANE} class={`ss-arrow${refused || detour ? ' off' : ''}`} marker-end="url(#ss-ar)" />
+      <line x1={reqR} x2={BOX.chk.x} y1={LANE} y2={LANE} class="wire" />
+      <line x1={chkR} x2={CL.x} y1={LANE} y2={LANE} class={`wire${refused || detour ? ' ss-dim' : ''}`} />
       <text x={(chkR + CL.x) / 2} y={LANE + 20} text-anchor="middle" class="muted d-sub">
         no approval needed
       </text>
 
       {/* the optional approval policy: a detour, taken only by requests over its limit */}
-      <polyline points={poly(TO_APPROVAL)} class={`ss-arrow${detour ? '' : ' off'}`} fill="none" />
+      <polyline points={poly(TO_APPROVAL)} class={`wire${detour ? '' : ' ss-dim'}`} />
       {/* only the detour in use draws its own way into the cluster; otherwise it stops where it meets the lane */}
-      <polyline points={poly(detour ? [...FROM_APPROVAL.slice(0, 3), [CL.x - 6, LANE]] : FROM_APPROVAL.slice(0, 3))} class={`ss-arrow${detour ? '' : ' off'}`} fill="none" marker-end={detour ? 'url(#ss-ar)' : undefined} />
+      <polyline points={poly(detour ? [...FROM_APPROVAL.slice(0, 3), [CL.x, LANE]] : FROM_APPROVAL.slice(0, 3))} class={`wire${detour ? '' : ' ss-dim'}`} />
+      {/* a request over the quota bounces back from the check */}
+      <Trail path={TO_CHECK} p={refused ? bounced(TO_CHECK, leg('refused', 0.5)) : leg('policy', 0.55)} tone={refused ? 'bad' : 'flow'} head={!refused} />
+      {refused && <Wall path={TO_CHECK} />}
+      {detour && <Trail path={TO_APPROVAL} p={leg('approve', 0.35)} />}
+      {v.ok && <Trail path={detour ? FROM_APPROVAL : STRAIGHT} p={leg('create', 0.3)} />}
       <g class={detour ? '' : 'ss-dim'}>
-        <rect class={`ss-box${detour ? '' : ' dashed'}`} x={APR.x} y={APR.y} width={APR.w} height={APR.h} />
+        <rect class="ss-box" x={APR.x} y={APR.y} width={APR.w} height={APR.h} />
         <text x={APR.x + 14} y={APR.y + 22} class="ss-h">
           Approval <tspan class="muted d-sub" style={{ fontWeight: 400 }}>· optional policy</tspan>
         </text>
@@ -369,7 +351,7 @@ function Provision({ i, t }: { i: number; t: number }) {
         if (!shown) return null;
         const live = !v2.mine || ready;
         return (
-          <g key={n}>
+          <g key={n} class={v2.mine && ready ? 'lit' : undefined}>
             <rect x={x} y={y} width={TILE.w} height={TILE.h} class={v2.mine && ready ? 'vm hl' : 'vm'} />
             <text class="d-sub" x={x + 8} y={y + 18} style={{ fontWeight: 600 }}>
               {v2.role}
@@ -402,7 +384,6 @@ function Provision({ i, t }: { i: number; t: number }) {
         </text>
       )}
 
-      {token && <rect x={token.at[0] - 13} y={token.at[1] - 9} width={26} height={18} rx={3} class={token.bad ? 'bad-fill' : 'ink-fill'} />}
 
       {/* the project's vCPU quota */}
       <text x={12} y={QY - 10} class="muted d-sub">

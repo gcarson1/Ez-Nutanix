@@ -1,6 +1,7 @@
 // Shared pieces for the Enterprise AI feature scenes (gpus.tsx, speed.tsx, own.tsx): the scene frame
 // (caption, key numbers, legend, play bar) and the parts every picture draws the same way: a box, a
-// GPU with its memory bar, a "Tech preview" tag, and points moving along a path.
+// GPU with its memory bar, and a "Tech preview" tag. What moves is drawn by components/trail.
+import { Caption, type Shot } from '../../components/camera';
 import type { ComponentChildren, VNode } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { paced, useClock } from '../../components/clock';
@@ -27,11 +28,6 @@ export function along(p: Pt[], f: number): Pt {
 
 export const pts = (p: Pt[]) => p.map((q) => q.join(',')).join(' ');
 
-/** Where something travelling a path from time a to b is at t, or null before and after. */
-export function fly(t: number, a: number, b: number, path: Pt[]): Pt | null {
-  return t < a || t >= b ? null : along(path, ease(prog(t, a, b)));
-}
-
 /** A value easing from `from` to `to` between times a and b. */
 export const ramp = (t: number, a: number, b: number, from: number, to: number) => from + (to - from) * ease(prog(t, a, b));
 
@@ -55,6 +51,7 @@ export function Story({
   release,
   license,
   kpis,
+  shots,
   children,
 }: {
   steps: readonly StoryStep[];
@@ -66,7 +63,7 @@ export function Story({
   label: string;
   /** What is simplified, for the "illustrative" note. */
   why: string;
-  legend: { color: string; label: string; dashed?: boolean }[];
+  legend: { color: string; label: string }[];
   top?: ComponentChildren;
   /** Extra sections for the right column, under the key numbers. */
   side?: ComponentChildren;
@@ -74,6 +71,8 @@ export function Story({
   release?: Fact;
   license?: Fact;
   kpis: (t: number, phase: number) => KpiItem[];
+  /** The camera's moves, so the caption can pick out the sentence it is on. */
+  shots?: readonly Shot[];
   children: (t: number, phase: number) => VNode;
 }) {
   const paces = useMemo(
@@ -104,7 +103,7 @@ export function Story({
       foot={
         <>
           <Follow tone={c.tone} k={c.k}>
-            <p>{c.text}</p>
+            <Caption text={c.text} shots={shots} t={t} />
           </Follow>
           <Kpis items={kpis(t, phase)} />
         </>
@@ -252,9 +251,4 @@ export function Gpu({
       {!!work && <rect class="ai-bar-on" x={bx} y={y + 25 + bar} width={bw * work} height={3} />}
     </g>
   );
-}
-
-/** A small "x" where something is refused. */
-export function Cross({ x, y }: { x: number; y: number }) {
-  return <path d={`M${x - 5} ${y - 5} l10 10 m0 -10 l-10 10`} class="gw-x" />;
 }

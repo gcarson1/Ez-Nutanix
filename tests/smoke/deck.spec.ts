@@ -1,6 +1,6 @@
 // Decks: a track in the notes panel starts one; it rides along on every route, steps with the header's
 // buttons or a clicker's Page Up and Page Down, survives choices and search, and ends on request.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 

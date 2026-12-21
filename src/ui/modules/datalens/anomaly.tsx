@@ -93,9 +93,9 @@ function Panel({ t, phase }: { t: number; phase: number }) {
             ];
   return (
     <g>
-      <rect class="bg2" x={PANEL.x} y={PANEL.y} width={PANEL.w} height={PANEL.h} stroke="var(--line-2)" />
+      <rect class="bg2" x={PANEL.x} y={PANEL.y} width={PANEL.w} height={PANEL.h} />
       <rect class="ink-fill" x={PANEL.x} y={PANEL.y} width={PANEL.w} height={36} />
-      <text class="d-title" x={cx} y={PANEL.y + 24} style={{ fill: '#fff', fontWeight: 600 }}>
+      <text class="d-title" x={cx} y={PANEL.y + 24} style={{ fill: 'var(--ink-text)', fontWeight: 600 }}>
         Data Lens · anomalies
       </text>
       {lines.map((l, k) => (
@@ -130,7 +130,7 @@ export function Anomalies() {
       legend={[
         { color: 'var(--s2)', label: 'Operations by the user in that hour' },
         { color: 'var(--flow)', label: 'The user’s learned normal (UBA)' },
-        { color: 'var(--text)', dashed: true, label: 'Fixed rule: over 1,000 an hour' },
+        { color: 'var(--text)', label: 'Fixed rule: over 1,000 an hour' },
         { color: 'var(--warn)', label: 'Alert raised (▲)' },
       ]}
       kpis={(t) => {

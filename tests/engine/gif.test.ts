@@ -81,6 +81,16 @@ describe('GIF writer', () => {
     expect(b[first + 3]).toBe(1 << 2);
     expect(b[second + 3]).toBe((1 << 2) | 1);
   });
+  it('keeps the common colors exact when a frame has too many to fit', () => {
+    const n = 40;
+    // Two flat fills one shade apart, and 800 colors used once.
+    const px = Array.from({ length: n * n }, (_, i) => (i < 400 ? [241, 243, 245, 255] : i < 800 ? [242, 243, 245, 255] : [i & 255, i >> 8, 99, 255]));
+    const w = gifWriter(n, n);
+    w.add(new Uint8Array(px.flat()), 50);
+    const b = [...w.finish().slice(0, 13 + 768)].join();
+    expect(b).toContain('241,243,245');
+    expect(b).toContain('242,243,245');
+  });
   it('refuses a frame of the wrong size', () => {
     expect(() => gifWriter(W, H).add(new Uint8Array(4), 50)).toThrow(/expected/);
   });

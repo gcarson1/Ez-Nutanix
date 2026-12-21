@@ -1,20 +1,6 @@
 /* Base layer adapted from the "quiet, line-based, enterprise" design system starter.
    Tokens live in tokens.css; this file holds base elements and shared controls. */
 
-@font-face {
-  font-family: 'Montserrat';
-  src: url('../fonts/montserrat.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'JetBrains Mono';
-  src: url('../fonts/jetbrains-mono.woff2') format('woff2');
-  font-weight: 100 800;
-  font-style: normal;
-  font-display: swap;
-}
 
 /* Fluid root: 16px on laptops, ~21px at 2560, 26px on 4K. Nothing shrinks. */
 html { font-size: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

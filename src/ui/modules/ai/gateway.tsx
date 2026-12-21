@@ -2,15 +2,17 @@
 // endpoints, a remote NAI cluster or an external provider, falls back when one fails, caps a runaway
 // agent with its rate limit, and lets agents reach tools through the MCP Gateway, which adds the API
 // key, enforces tool permissions and logs every call. Claims are in docs/facts.md section 16.
+import { Camera, Caption, type Box as Look, type Shot } from '../../components/camera';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Show, pathLength, phaseAt, prog } from '../../components/show';
+import { Fly } from '../../components/trail';
 
 type Pt = [number, number];
 
-const P = [0, 4.0, 8.0, 12.0, 16.0, 20.4];
-const END = 24.6;
-const STEPS_TEXT: { tone: Tone | 'ink'; k: string; text: string }[] = [
+export const P = [0, 4.0, 8.0, 12.0, 16.0, 20.4];
+export const END = 24.6;
+export const STEPS_TEXT: { tone: Tone | 'ink'; k: string; text: string }[] = [
   { tone: 'ink', k: 'One front door', text: 'Apps and agents call one Agent Gateway address with one standard API instead of connecting to each model provider. The gateway passes each request on to a model.' },
   { tone: 'flow', k: 'Semantic routing, planned for NAI 2.10', text: 'Behind that address sit your own NAI endpoints, a remote NAI cluster and external providers’ APIs. Semantic routing, planned for NAI 2.10, picks the model for each request by policy: the finance app’s sensitive questions stay on your own NAI endpoint, while other work can go elsewhere. Apps keep the same API whichever one answers.' },
   { tone: 'warn', k: 'A provider fails', text: 'When a provider fails or runs over its budget, the gateway sends its traffic to a healthy fallback, so agents stay online.' },
@@ -18,7 +20,7 @@ const STEPS_TEXT: { tone: Tone | 'ink'; k: string; text: string }[] = [
   { tone: 'ink', k: 'Tools through the MCP Gateway', text: 'Agents reach tools and data through the MCP Gateway, which adds each server’s API key itself. It allows only the tool actions granted, such as reading customer records but not changing them.' },
   { tone: 'ok', k: 'Every call is logged', text: 'Every MCP request is recorded with the tool called and its latency, a full audit trail for AI governance.' },
 ];
-const STEPS = paced(P, STEPS_TEXT.map((c) => [c.k, c.text]));
+export const STEPS = paced(P, STEPS_TEXT.map((c) => [c.k, c.text]));
 
 // ── geometry ──
 const W = 960;
@@ -129,6 +131,33 @@ function Item({ x, y, label, on, tone = 'flow' }: { x: number; y: number; label:
   );
 }
 
+/** The still frame (print, reduced motion): the blocked write, its red chip and the first two log rows. */
+export const POSTER = 20.15;
+
+/** The gateway's model lanes with the providers, and its tool lanes with the MCP servers. */
+const MODELS: Look = { x: GW.x - 8, y: 16, w: W - GW.x + 8, h: 172 };
+const TOOLS_BOX: Look = { x: GW.x - 8, y: 190, w: W - GW.x + 8, h: 154 };
+
+/** The camera looks at the half of the gateway, and the caller, that the sentence is about. */
+export const SHOTS: Shot[] = [
+  { at: 0 },
+  { at: 4.4, box: { x: 672, y: 6, w: 288, h: 176 }, say: 'Behind that address sit your own NAI endpoints, a remote NAI cluster and external providers’ APIs.' },
+  { at: 5.8, box: MODELS, say: 'Semantic routing, planned for NAI 2.10, picks the model for each request by policy:' },
+  { at: 7.6 },
+  { at: 8.7, box: MODELS, say: 'When a provider fails or runs over its budget,' },
+  { at: 9.9, box: MODELS, say: 'the gateway sends its traffic to a healthy fallback, so agents stay online.' },
+  { at: 11.4 },
+  { at: 12.5, box: { x: 8, y: 100, w: 300, h: 206 }, say: 'The coding agent gets stuck in a loop and floods requests.' },
+  { at: 13.4, box: { x: 8, y: 100, w: GW.x + GW.w, h: 206 }, say: 'Its token-based rate limit stops the excess at the gateway,' },
+  { at: 14.7, box: { x: 8, y: 40, w: GW.x + GW.w, h: 150 }, say: 'and the other apps keep their share.' },
+  { at: 15.9 },
+  { at: 16.7, box: TOOLS_BOX, say: 'Agents reach tools and data through the MCP Gateway, which adds each server’s API key itself.' },
+  { at: 18.5, box: { x: 8, y: 56, w: GW.x + GW.w, h: 284 }, say: 'It allows only the tool actions granted, such as reading customer records but not changing them.' },
+  { at: POSTER },
+  { at: 21.2, box: { x: GW.x - 8, y: 190, w: GW.w + 16, h: 154 }, say: 'Every MCP request is recorded with the tool called and its latency,' },
+  { at: 23.2 },
+];
+
 function GatewayDiagram({ t }: { t: number }) {
   const phase = phaseAt(P, t);
   const down = t >= FAIL.from && t < FAIL.to;
@@ -144,6 +173,7 @@ function GatewayDiagram({ t }: { t: number }) {
 
   return (
     <svg class="diagram ai-svg gw-dia" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Apps and agents call one Agent Gateway. Its unified endpoint routes model requests by policy (semantic routing, planned for NAI 2.10) to an NAI endpoint, a remote NAI cluster or an external provider, falls back when one fails and rate-limits a runaway agent. Its MCP Gateway adds API keys, enforces tool permissions and logs every tool call.">
+     <Camera shots={SHOTS} w={W} h={H}>
       {/* wires */}
       {AGENTS.map((_, i) => (
         <g key={i}>
@@ -156,6 +186,11 @@ function GatewayDiagram({ t }: { t: number }) {
       ))}
       {TOOLS.map((_, k) => (
         <polyline key={k} points={`${GW.x + GW.w},${MCP_Y} 640,${MCP_Y} 640,${toolCy(k)} 690,${toolCy(k)}`} class="ai-wire" />
+      ))}
+
+      {/* requests and tool calls pass behind the gateway; the ones it stops end at its edge */}
+      {TRIP_PATHS.map(({ tr, p, dur }, k) => (
+        <Fly key={k} t={t} a={tr.at} b={tr.at + dur} end={tr.at + dur + (tr.deny ? 1 : 0.6)} path={p} refused={tr.deny} tone={tr.deny ? 'bad' : tr.kind === 'tool' ? 'ink' : 'flow'} />
       ))}
 
       {/* apps and agents */}
@@ -206,31 +241,18 @@ function GatewayDiagram({ t }: { t: number }) {
         Tools and data (MCP servers)
       </text>
 
-      {/* requests and tool calls in flight, and the ones stopped at the gateway */}
-      {TRIP_PATHS.map(({ tr, p, dur }, k) => {
-        if (t < tr.at) return null;
-        if (t <= tr.at + dur) {
-          const [x, y] = along(p, (t - tr.at) / dur);
-          return <circle key={k} cx={x} cy={y} r={6} class={tr.kind === 'tool' ? 'gw-tool' : 'ai-req'} />;
-        }
-        if (tr.deny && t < tr.at + dur + 0.7) {
-          const [x, y] = p[p.length - 1];
-          return <path key={k} d={`M${x - 11} ${y - 5} l10 10 m0 -10 l-10 10`} class="gw-x" />;
-        }
-        return null;
-      })}
       {permNow && (
         <text x={GW.x + 14} y={MCP_Y - 10} class="bad-fill d-fine" style={{ fontWeight: 600 }}>
           Support agent: write not allowed
         </text>
       )}
+     </Camera>
     </svg>
   );
 }
 
 export default function GatewayView() {
-  // The poster shows the blocked write, its red chip and the first two log rows.
-  const clock = useClock({ rate: 1, duration: END, keys: true, poster: 19.4, steps: STEPS });
+  const clock = useClock({ rate: 1, duration: END, keys: true, poster: POSTER, steps: STEPS });
   const t = clock.t;
   const phase = phaseAt(P, t);
   const c = STEPS_TEXT[phase];
@@ -244,7 +266,7 @@ export default function GatewayView() {
       foot={
         <>
           <Follow tone={c.tone} k={c.k}>
-            <p>{c.text}</p>
+            <Caption text={c.text} shots={SHOTS} t={t} />
           </Follow>
           <Kpis
             items={[

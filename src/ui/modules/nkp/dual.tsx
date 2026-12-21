@@ -2,7 +2,8 @@
 // virtual machines and on bare metal (NKP Metal), and managing AHV virtual machines themselves through
 // Kubernetes APIs (VM Operator). Names and counts are examples; claims are in docs/facts.md (NKP-21).
 import { prog } from '../../components/show';
-import { Story, W, fly, pts, type Pt, type StoryStep } from '../ai/kit';
+import { Fly } from '../../components/trail';
+import { Story, W, pts, type Pt, type StoryStep } from '../ai/kit';
 import { Row } from './parts';
 
 const AT = [0, 5, 11, 17, 23];
@@ -103,6 +104,12 @@ export default function DualView() {
             {[0, 1, 2].map((c) => (
               <polyline key={c} points={pts(down(c))} class={`ai-wire${(c === 1 && phase < 1) || (c === 2 && phase < 3) ? ' idle' : ''}`} />
             ))}
+            {[0, 1].map((i) => (
+              <g key={i}>
+                <Fly t={t} a={T.image[i] - 0.6} b={T.image[i]} end={T.image[i + 1] ?? T.register[0]} path={down(1)} />
+                <Fly t={t} a={T.vm[i] - 0.6} b={T.vm[i]} end={T.vm[i + 1]} path={down(2)} />
+              </g>
+            ))}
 
             {/* the cluster spans the first two columns: VM workers, then physical workers */}
             <rect class="nk-isl" x={COL[0]} y={BODY.y} width={COL[1] + CW - COL[0]} height={BODY.h} rx={6} />
@@ -151,16 +158,6 @@ export default function DualView() {
                 ✓ VMs, containers and bare metal, run one way
               </text>
             )}
-            {[0, 1].map((i) => {
-              const a = fly(t, T.image[i] - 0.6, T.image[i], down(1));
-              const b = fly(t, T.vm[i] - 0.6, T.vm[i], down(2));
-              return (
-                <g key={i}>
-                  {a && <circle cx={a[0]} cy={a[1]} r={6} class="ai-req" />}
-                  {b && <circle cx={b[0]} cy={b[1]} r={6} class="ai-req" />}
-                </g>
-              );
-            })}
           </svg>
         );
       }}

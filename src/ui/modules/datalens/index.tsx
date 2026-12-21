@@ -6,10 +6,10 @@ import { useEnum } from '../../../state/route';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Show, Tabs, prog } from '../../components/show';
+import { Capsule, Fly, type Pt, type TrailTone } from '../../components/trail';
 import { Tiering } from './tiering';
 import { Anomalies } from './anomaly';
 import { FILES, PER_SHARE, SHARES, SIM, attackState, encryptTime, restoreTime, timeline, type FileState, type Phase, type Timeline } from '../../../engine/ransomware';
-import './style.css';
 
 // ── geometry ──
 const W = 960;
@@ -36,39 +36,24 @@ function cell(f: number): { x: number; y: number } {
   return { x: gridX(s) + (k % COLS) * (CELL + CG), y: GRID_Y + Math.floor(k / COLS) * (CELL + CG) };
 }
 
-function along(pts: [number, number][], f: number): [number, number] {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  let d = Math.max(0, Math.min(1, f)) * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? d / seg[i] : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-}
-
-/** Dots in flight at time t: file operations from the PC, activity events to Data Lens, restores from the snapshot. */
-function dots(tl: Timeline, t: number) {
-  const out: { x: number; y: number; cls: string; r: number }[] = [];
-  const fromPc = (f: number, k: number, cls: string) => {
-    const c = cell(f);
-    const [x, y] = along([[PC.x + PC.w, LINK_Y], [SRV.x, LINK_Y], [c.x + CELL / 2, c.y + CELL / 2]], k);
-    out.push({ x, y, cls, r: 4.5 });
+/** Every file operation in flight at time t, one capsule each: from the PC to its file, on to Data Lens as an event, and back from the snapshot. */
+function moves(tl: Timeline, t: number) {
+  const out: { path: Pt[]; f: number; tone: TrailTone }[] = [];
+  const fromPc = (file: number, f: number, tone: TrailTone) => {
+    const c = cell(file);
+    out.push({ path: [[PC.x + PC.w, LINK_Y], [c.x + CELL / 2, LINK_Y], [c.x + CELL / 2, c.y + CELL / 2]], f, tone });
   };
   const event = (ta: number) => {
-    if (t < ta || t > ta + EVENT) return;
-    out.push({ x: SRV.x + SRV.w + (DL.x - SRV.x - SRV.w) * prog(t, ta, ta + EVENT), y: LINK_Y, cls: 'dl-dot ev', r: 3.5 });
+    if (t >= ta && t <= ta + EVENT) out.push({ path: [[SRV.x + SRV.w, LINK_Y], [DL.x, LINK_Y]], f: prog(t, ta, ta + EVENT), tone: 'flow' });
   };
   for (const n of tl.normal) {
-    if (t >= n.t - FLIGHT && t <= n.t) fromPc(n.file, prog(t, n.t - FLIGHT, n.t), 'dl-dot norm');
+    if (t >= n.t - FLIGHT && t <= n.t) fromPc(n.file, prog(t, n.t - FLIGHT, n.t), 'ink');
     event(n.t);
   }
   for (let n = 0; n < tl.hit; n++) {
     const te = encryptTime(n);
     if (te - FLIGHT > t) break;
-    if (t <= te) fromPc(tl.order[n], prog(t, te - FLIGHT, te), 'dl-dot bad');
+    if (t <= te) fromPc(tl.order[n], prog(t, te - FLIGHT, te), 'bad');
     event(te);
   }
   if (t >= tl.recoverAt)
@@ -76,8 +61,7 @@ function dots(tl: Timeline, t: number) {
       const tr = restoreTime(tl, n);
       if (t < tr - FLIGHT || t > tr) continue;
       const c = cell(tl.order[n]);
-      const k = prog(t, tr - FLIGHT, tr);
-      out.push({ x: c.x + CELL / 2, y: SNAP.y + (c.y + CELL / 2 - SNAP.y) * k, cls: 'dl-dot ok', r: 3.5 });
+      out.push({ path: [[c.x + CELL / 2, SNAP.y], [c.x + CELL / 2, c.y + CELL / 2]], f: prog(t, tr - FLIGHT, tr), tone: 'ok' });
     }
   return out;
 }
@@ -108,16 +92,12 @@ function ShareDiagram({ tl, t }: { tl: Timeline; t: number }) {
         {pcSub}
       </text>
       {/* PC → shares */}
-      <line x1={PC.x + PC.w} y1={LINK_Y} x2={SRV.x} y2={LINK_Y} class={s.blocked ? 'line' : attacking ? 'bad-stroke' : 'dl-link'} stroke-width={2} stroke-dasharray={s.blocked ? '4 4' : undefined} />
+      <line x1={PC.x + PC.w} y1={LINK_Y} x2={SRV.x} y2={LINK_Y} class="wire" />
       <text x={mx} y={LINK_Y - 22} text-anchor="middle" class="muted d-sub">
         file access (SMB)
       </text>
-      {s.blocked && (
-        <g>
-          <circle cx={mx} cy={LINK_Y} r={13} class="dl-stop" />
-          <path d={`M${mx - 9} ${LINK_Y + 9} l18 -18`} class="ok-stroke" stroke-width={2.5} />
-        </g>
-      )}
+      {/* what the PC tries next bounces back before it reaches the shares */}
+      <Fly t={t} a={tl.blockAt} b={tl.blockAt + 0.5} end={Infinity} path={[[PC.x + PC.w, LINK_Y], [mx + 20, LINK_Y]]} tone="bad" refused />
       {/* file server and its shares */}
       <rect class="dl-srv" x={SRV.x} y={SRV.y} width={SRV.w} height={SRV.h} />
       <text class="d-title" x={SRV.x + 18} y={SRV.y + 24} style={{ fontWeight: 600 }}>
@@ -136,6 +116,7 @@ function ShareDiagram({ tl, t }: { tl: Timeline; t: number }) {
         return <rect key={i} class={FILE_CLS[f]} x={c.x} y={c.y} width={CELL} height={CELL} />;
       })}
       {/* snapshot */}
+      <g class={restoring ? 'lit' : undefined}>
       <rect class={`dl-snap${restoring ? ' on' : ''}`} x={SNAP.x} y={SNAP.y} width={SNAP.w} height={SNAP.h} />
       <text class="d-label" x={SNAP.x + 18} y={SNAP.y + 23} style={{ fontWeight: 600 }}>
         Last clean snapshot
@@ -143,15 +124,16 @@ function ShareDiagram({ tl, t }: { tl: Timeline; t: number }) {
       <text x={SNAP.x + 18} y={SNAP.y + 42} class="muted d-sub">
         Taken before the attack. Read-only, so the PC cannot touch it.
       </text>
+      </g>
       {/* shares → Data Lens */}
-      <line x1={SRV.x + SRV.w} y1={LINK_Y} x2={DL.x} y2={LINK_Y} class="flow-stroke" stroke-width={1.5} stroke-dasharray="4 3" />
+      <line x1={SRV.x + SRV.w} y1={LINK_Y} x2={DL.x} y2={LINK_Y} class="wire" />
       <text x={(SRV.x + SRV.w + DL.x) / 2} y={LINK_Y - 22} text-anchor="middle" class="muted d-sub">
         activity
       </text>
       {/* Data Lens */}
-      <rect class="bg2" x={DL.x} y={DL.y} width={DL.w} height={DL.h} stroke="var(--line-2)" />
+      <rect class="dl-srv" x={DL.x} y={DL.y} width={DL.w} height={DL.h} rx={6} />
       <rect class="ink-fill" x={DL.x} y={DL.y} width={DL.w} height={40} />
-      <text class="d-title" x={dcx} y={DL.y + 26} text-anchor="middle" style={{ fill: '#fff', fontWeight: 600 }}>
+      <text class="d-title" x={dcx} y={DL.y + 26} text-anchor="middle" style={{ fill: 'var(--ink-text)', fontWeight: 600 }}>
         Data Lens
       </text>
       <text x={dcx} y={DL.y + 62} text-anchor="middle" class="muted d-sub">
@@ -184,8 +166,8 @@ function ShareDiagram({ tl, t }: { tl: Timeline; t: number }) {
           {s.phase === 'recovered' ? '✓ Files restored' : '↺ Restoring from snapshot'}
         </text>
       )}
-      {dots(tl, t).map((d, i) => (
-        <circle key={i} class={d.cls} cx={d.x} cy={d.y} r={d.r} />
+      {moves(tl, t).map((m, i) => (
+        <Capsule key={i} {...m} w={6} />
       ))}
     </svg>
   );

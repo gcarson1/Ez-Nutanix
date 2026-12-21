@@ -5,7 +5,7 @@ import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Names, Show, ease, phaseAt, prog } from '../../components/show';
 import { LOGOS, LOGO_SCALE, type Vendor } from '../../components/logos';
-import './style.css';
+import { Fly } from '../../components/trail';
 
 const VENDORS: { name: Vendor; sub: string[] }[] = [
   { name: 'Nutanix', sub: ['NX nodes'] },
@@ -57,14 +57,15 @@ function OemDiagram({ t }: { t: number }) {
       {/* the software: one stack, the same on every option */}
       <g style={{ opacity: stackIn }}>
         <rect x={0} y={STACK.y} width={W} height={STACK.h} class="ink-fill" rx={4} />
-        <text class="d-title" x={W / 2} y={STACK.y + 28} text-anchor="middle" style={{ fill: '#fff', fontWeight: 650 }}>
+        <text class="d-title" x={W / 2} y={STACK.y + 28} text-anchor="middle" style={{ fill: 'var(--ink-text)', fontWeight: 650 }}>
           Nutanix Cloud Platform
         </text>
-        <text class="d-label" x={W / 2} y={STACK.y + 49} text-anchor="middle" style={{ fill: 'rgba(255,255,255,.85)' }}>
+        <text class="d-label" x={W / 2} y={STACK.y + 49} text-anchor="middle" style={{ fill: 'var(--ink-text)', opacity: 0.85 }}>
           AOS · AHV · Prism · Flow · DR, the same software on every option
         </text>
       </g>
 
+      {ph === 1 && VENDORS.map((_, i) => <Fly key={i} t={t} a={landAt(i)} b={landAt(i) + 0.6} path={[[cx(i), STACK.y + STACK.h], [cx(i), TILE.y]]} head={false} />)}
       {/* a copy of the stack drops onto each platform in turn */}
       {ph === 1 &&
         VENDORS.map((_, i) => {
@@ -98,12 +99,12 @@ function OemDiagram({ t }: { t: number }) {
         <g style={{ opacity: estateIn }}>
           {ESTATE.map((e) => (
             <g key={e.label}>
-              <line x1={cx(e.v)} x2={cx(e.v)} y1={TILE.y + TILE.h} y2={LOW.y} class="oe-link" />
+              <line x1={cx(e.v)} x2={cx(e.v)} y1={TILE.y + TILE.h} y2={LOW.y} class="wire" />
               <rect x={cx(e.v) - 60} y={LOW.y} width={120} height={30} rx={3} class="oe-cl" />
               <text class="d-sub" x={cx(e.v)} y={LOW.y + 19} text-anchor="middle" style={{ fontWeight: 600 }}>
                 {e.label}
               </text>
-              <line x1={cx(e.v)} x2={cx(e.v)} y1={LOW.y + 30} y2={LOW.y + 50} class="oe-link" />
+              <line x1={cx(e.v)} x2={cx(e.v)} y1={LOW.y + 30} y2={LOW.y + 50} class="wire" />
             </g>
           ))}
           <rect x={cx(1) - 60} y={LOW.y + 50} width={cx(3) - cx(1) + 120} height={30} rx={3} class="oe-pc" />

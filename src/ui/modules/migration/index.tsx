@@ -5,8 +5,8 @@
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, fmtDur, type Tone } from '../../components/controls';
 import { Kpis, Names, Show, ease, phaseAt, prog } from '../../components/show';
+import { Capsule, Stream, type Pt } from '../../components/trail';
 import { naiveDowntime, planMove, type MoveInput, type PhaseKind } from '../../../engine/move';
-import './style.css';
 
 /** The source platforms shown; the pattern is the same for each. */
 const SOURCES = ['VMware ESXi', 'Hyper-V', 'AWS EC2', 'Azure'];
@@ -129,26 +129,18 @@ const LANE_Y = 166;
 
 const blockXY = (boxX: number, j: number) => ({ x: boxX + 26 + (j % COLS) * (BS + BG), y: GRID_Y + Math.floor(j / COLS) * (BS + BG) });
 
-function along(pts: { x: number; y: number }[], f: number) {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
-  let d = f * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? Math.min(1, d / seg[i]) : 0;
-      return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * r, y: pts[i].y + (pts[i + 1].y - pts[i].y) * r };
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-}
-
 function MoveDiagram({ kind, t }: { kind: PhaseKind; t: number }) {
   const sourceOn = kind !== 'final' && kind !== 'boot' && kind !== 'done';
   const targetOn = kind === 'done';
   const booting = kind === 'boot';
   const users = sourceOn ? 'src' : targetOn ? 'tgt' : null;
-  const center = (p: { x: number; y: number }) => ({ x: p.x + BS / 2, y: p.y + BS / 2 });
-  const route = (j: number) => [center(blockXY(SRC_X, j)), { x: SRC_X + BOX.w, y: LANE_Y }, { x: 380, y: LANE_Y }, { x: 580, y: LANE_Y }, { x: TGT_X, y: LANE_Y }, center(blockXY(TGT_X, j))];
+  // out through the gap under the block's row, across at the Move appliance, and in the same way
+  const way = (j: number): Pt[] => {
+    const [a, b] = [blockXY(SRC_X, j), blockXY(TGT_X, j)];
+    const gap = BS + BG / 2;
+    const [out, inn] = [SRC_X + BOX.w - 20, TGT_X + 20];
+    return [[a.x + BS / 2, a.y + gap], [out, a.y + gap], [out, LANE_Y], [inn, LANE_Y], [inn, b.y + gap], [b.x + BS / 2, b.y + gap]];
+  };
 
   // what each block looks like on each side right now, and which copies are in the air
   const srcCls: string[] = [];
@@ -181,7 +173,7 @@ function MoveDiagram({ kind, t }: { kind: PhaseKind; t: number }) {
         <text x={x + 16} y={BOX.y + 42} class="mig-xs muted">
           {isSrc ? 'ESXi, Hyper-V, AWS EC2 or Azure' : 'on-premises, or NC2 in the cloud'}
         </text>
-        <rect x={x + 14} y={CARD_Y} width={BOX.w - 28} height={150} class={`mig-card${on ? ' on' : booting && !isSrc ? ' boot' : ''}`} stroke-dasharray={!isSrc && !on && !booting ? '5 4' : undefined} />
+        <rect x={x + 14} y={CARD_Y} width={BOX.w - 28} height={150} class={`mig-card${on ? ' on' : booting && !isSrc ? ' boot' : ''}`} />
         <text x={x + 26} y={CARD_Y + 22} class="mig-s">
           VM
         </text>
@@ -206,17 +198,12 @@ function MoveDiagram({ kind, t }: { kind: PhaseKind; t: number }) {
 
   return (
     <svg class="diagram mig-dia" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Moving a VM from its source platform to Nutanix AHV with Nutanix Move: ${WORD[kind]}.`}>
-      <defs>
-        <marker id="mig-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" class="mig-ar" />
-        </marker>
-      </defs>
       <rect x={W / 2 - 60} y={4} width={120} height={30} class="mig-users" />
       <text x={W / 2} y={24} text-anchor="middle" class="mig-s" style={{ fontWeight: 600 }}>
         Users
       </text>
-      {users === 'src' && <path d={`M${W / 2 - 60} 19 H ${SRC_X + BOX.w / 2} V ${BOX.y - 4}`} class="mig-use" marker-end="url(#mig-ar)" />}
-      {users === 'tgt' && <path d={`M${W / 2 + 60} 19 H ${TGT_X + BOX.w / 2} V ${BOX.y - 4}`} class="mig-use" marker-end="url(#mig-ar)" />}
+      {users === 'src' && <Stream path={[[W / 2 - 60, 19], [SRC_X + BOX.w / 2, 19], [SRC_X + BOX.w / 2, BOX.y]]} t={t} tone="ok" w={6} />}
+      {users === 'tgt' && <Stream path={[[W / 2 + 60, 19], [TGT_X + BOX.w / 2, 19], [TGT_X + BOX.w / 2, BOX.y]]} t={t} tone="ok" w={6} />}
       {!users && (
         <text x={W / 2} y={52} text-anchor="middle" class="mig-s warn-fill" style={{ fontWeight: 600 }}>
           Downtime: final sync + power-on
@@ -224,18 +211,17 @@ function MoveDiagram({ kind, t }: { kind: PhaseKind; t: number }) {
       )}
       {panel(SRC_X, 'src')}
       {panel(TGT_X, 'tgt')}
-      <line x1={SRC_X + BOX.w} x2={380} y1={LANE_Y} y2={LANE_Y} class="mig-lane" />
-      <line x1={580} x2={TGT_X} y1={LANE_Y} y2={LANE_Y} class="mig-lane" />
+      <line x1={SRC_X + BOX.w} x2={380} y1={LANE_Y} y2={LANE_Y} class="wire" />
+      <line x1={580} x2={TGT_X} y1={LANE_Y} y2={LANE_Y} class="wire" />
       {/* copies in flight pass behind the Move box */}
-      {flying.map(({ j, f }) => {
-        const p = along(route(j), ease(f));
-        return <rect key={j} x={p.x - 7} y={p.y - 7} width={14} height={14} class="mig-fly" />;
-      })}
+      {flying.map(({ j, f }) => (
+        <Capsule key={j} path={way(j)} f={ease(f)} w={6} />
+      ))}
       <rect x={380} y={LANE_Y - 36} width={200} height={72} class="ink-fill" />
-      <text x={480} y={LANE_Y - 6} text-anchor="middle" class="mig-t" style={{ fill: '#fff' }}>
+      <text x={480} y={LANE_Y - 6} text-anchor="middle" class="mig-t" style={{ fill: 'var(--ink-text)' }}>
         Move appliance
       </text>
-      <text x={480} y={LANE_Y + 16} text-anchor="middle" class="mig-xs" style={{ fill: 'rgba(255,255,255,.85)' }}>
+      <text x={480} y={LANE_Y + 16} text-anchor="middle" class="mig-xs" style={{ fill: 'var(--ink-text)', opacity: 0.85 }}>
         {kind === 'seed' ? 'copying everything' : kind === 'final' ? 'copying the last changes' : kind === 'boot' || kind === 'done' ? 'copy complete' : 'sending only changes'}
       </text>
     </svg>

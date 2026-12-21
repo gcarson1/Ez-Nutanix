@@ -1,17 +1,15 @@
 /* Project Beacon module (prefix bc-) */
-.diagram .bc-band { fill: var(--ink-soft); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 7 5; }
-.diagram .bc-axis { stroke: var(--line-2); stroke-width: 2; stroke-dasharray: 4 5; }
-.diagram .bc-axis.on { stroke: var(--ink); stroke-dasharray: none; }
-.diagram .bc-tick { fill: var(--bg); stroke: var(--line-2); stroke-width: 2; }
-.diagram .bc-tick.on { fill: var(--ink); stroke: var(--ink); }
-.diagram .bc-head { fill: var(--ink); stroke: var(--bg); stroke-width: 3; }
+.diagram .bc-band { fill: var(--zone); }
+.diagram .bc-axis.on { stroke: var(--ink); stroke-width: 8; stroke-linecap: round; }
+.diagram .bc-tick { fill: var(--s3); }
+.diagram .bc-tick.on { fill: var(--ink); }
+.diagram .bc-head { fill: var(--ink); }
 .diagram .bc-year { font-size: 24px; font-weight: 600; }
 .diagram .bc-year.now { fill: var(--ink-fg); }
 .diagram .bc-year.later { fill: var(--faint); }
-.diagram .bc-piece { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .bc-piece.ok { stroke: var(--ok); }
-.diagram .bc-piece.warn { stroke: var(--warn); stroke-dasharray: 6 4; }
-.diagram .bc-piece.now { stroke-width: 2.5; fill: var(--sel); }
+.diagram .bc-piece { fill: var(--card); }
+.diagram .bc-piece.warn { fill: var(--warn-bg); }
+.diagram .bc-piece.now { fill: var(--ink); }
 .diagram .bc-st { font-size: 12px; font-weight: 600; }
 .diagram .bc-st.ok { fill: var(--ok); }
 .diagram .bc-st.warn { fill: var(--warn); }

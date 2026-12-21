@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "playwright test",
+    "smoke:legacy": "NAX_LOOK=legacy playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

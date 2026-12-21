@@ -1,14 +1,14 @@
 /* Protection & Capacity module (prefix cp-) */
-.diagram .cp-src { fill: var(--bg-3); stroke: var(--line-2); }
+.diagram .cp-src { fill: var(--card); rx: 6px; }
 .diagram .cp-src-t { font-size: 15px; font-weight: 600; }
 .diagram .cp-copy .db-r { stroke: none; }
-.diagram .cp-new .db-r { fill: var(--flow); stroke: var(--bg); stroke-width: 1.5; }
-.diagram .cp-lost .db-r { fill: none; stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.diagram .cp-new .db-r { fill: var(--flow); }
+.diagram .cp-lost .db-r { fill: var(--bad-part); }
 .diagram .cp-lost .db-t { fill: var(--bad); }
 .diagram .cp-lost { opacity: 0.75; }
 .cp-share { margin-top: var(--sp-2); }
 .cp-share-h { font-size: var(--fs-13); font-weight: 600; color: var(--text-2); margin-bottom: var(--sp-2); }
-.diagram .cp-fill { fill: var(--bg); stroke: var(--line-2); }
+.diagram .cp-fill { fill: var(--part); }
 .diagram .cp-fill-i { fill: var(--ink); }
 .cp-share-bar { display: flex; height: 0.875rem; border: 1px solid var(--line-2); }
 .cp-share-bar i { display: block; height: 100%; }
@@ -19,19 +19,16 @@
 .cp-share-l b { display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: var(--sp-1h); vertical-align: -0.1rem; }
 
 /* erasure coding tab */
-.diagram .cp-ring { fill: none; stroke: var(--flow); stroke-width: 1.5; }
-.diagram .cp-freed .db-r { fill: none; stroke: var(--ink-fg); stroke-width: 1.25; stroke-dasharray: 2 2; }
+.diagram .cp-freed .db-r { fill: var(--s3); }
 .diagram .cp-freed .db-t { fill: var(--ink-fg); }
-.diagram .cp-par rect { fill: var(--flow-bg); stroke: var(--flow); stroke-width: 1.5; }
+.diagram .cp-par rect { fill: var(--flow-bg); }
 .diagram .cp-par text { fill: var(--flow); font-size: 11px; font-weight: 700; font-family: var(--mono); }
 .diagram .cp-par.new rect { fill: var(--flow); }
 .diagram .cp-par.new text { fill: var(--bg); }
-.diagram .cp-par.lost rect { fill: none; stroke: var(--bad); stroke-dasharray: 3 2; opacity: 0.75; }
+.diagram .cp-par.lost rect { fill: var(--bad-part); }
 .diagram .cp-par.lost text { fill: var(--bad); }
-.diagram .cp-arc { fill: none; stroke: var(--flow); stroke-width: 1.25; opacity: 0.55; }
-.diagram .cp-dot { fill: var(--flow); stroke: var(--bg); stroke-width: 1; }
 .cp-ec { margin-top: var(--sp-1); }
-.diagram .cp-nl { paint-order: stroke; stroke: var(--bg-2); stroke-width: 5px; stroke-linejoin: round; }
+.diagram .cp-nl { paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
 .cp-ec-h { font-size: var(--fs-11); font-weight: 600; color: var(--muted); margin-bottom: var(--sp-2); }
 .cp-ec-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: center; padding: var(--sp-1) 0; font-size: var(--fs-13); color: var(--text-2); }
 .cp-ec-row .bar { grid-column: 1 / -1; grid-row: 2; }
@@ -42,11 +39,12 @@
 .cp-ec-row .v small { font-family: var(--font); color: var(--faint); }
 
 /* blocks and racks tab */
-.diagram .cp-group { fill: none; stroke: var(--text-2); stroke-width: 2; }
-.diagram .cp-group.down { fill: var(--bad-bg); stroke: var(--bad); }
-.diagram .cp-group-t { font-size: 12px; font-weight: 600; fill: var(--muted); }
+.diagram .cp-group { fill: var(--zone); }
+.diagram .cp-group.down { fill: var(--bad-part); stroke: none; }
+.diagram .cp-group-t { paint-order: stroke; stroke: var(--zone); stroke-width: 5px; font-size: 12px; font-weight: 600; fill: var(--muted); }
 .diagram .cp-lost.gone { opacity: 1; }
-.diagram .cp-lost.gone .db-r { stroke-width: 2.25; }
+.diagram .cp-lost.gone .db-r { fill: var(--bad); }
+.diagram .cp-lost.gone .db-t { fill: var(--card); }
 .diagram .cp-warn-t { font-size: 13px; font-weight: 600; }
 
 @media (max-width: 900px) {
@@ -59,11 +57,7 @@
   .diagram-scroll > .diagram.cp-spread { min-width: 48rem; }
 }
 
-.diagram .cp-vm { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .cp-vm.off { fill: none; stroke: var(--bad); }
-.diagram .cp-vm.moved { fill: var(--ok-bg, var(--bg)); stroke: var(--ok); stroke-width: 1.75; }
 
-.diagram .cp-tie { fill: none; stroke: var(--flow); stroke-width: 1.5; }
-.diagram .cp-tie.lost { stroke: var(--bad); stroke-dasharray: 3 2; }
-.diagram .cp-slot { fill: none; stroke: var(--line-2); stroke-dasharray: 3 3; }
-.diagram .cp-strip-t { font-weight: 600; }
+.diagram .cp-slot { fill: var(--zone); }
+.diagram .cp-strip-t { paint-order: stroke; stroke: var(--ground); stroke-width: 5px; font-weight: 600; }
+.diagram .cp-group-t.bad-fill { stroke: none; fill: var(--text); }

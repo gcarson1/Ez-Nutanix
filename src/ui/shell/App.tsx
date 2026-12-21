@@ -17,6 +17,7 @@ import { CONFIG, VERSION } from './config';
 import { go, goUp } from './nav';
 import { Search, openSearch } from './Search';
 import { DeckNav, Tracks, stepDeck } from './deck';
+import { componentFor, getLook, setLook, useLook } from '../../looks';
 
 // ── toast ──
 let pushToast: (msg: string) => void = () => undefined;
@@ -336,6 +337,7 @@ const SHORTCUTS: [string, string][] = [
   ['J', 'Jump to a module'],
   ['T', 'Light / dark theme'],
   ['F', 'Full screen'],
+  ['N', 'New / legacy animations'],
   ['H', 'Home page only: slide / stack design'],
   ['PgUp PgDn', 'Previous / next module in a deck'],
   ['Esc', 'Close panel, or go up a level'],
@@ -492,7 +494,8 @@ function DownloadMenu({ title }: { title: string }) {
 
 function ModuleView({ def }: { def: ModuleDef }) {
   const c = def.content;
-  const { Component } = def;
+  const look = useLook();
+  const Component = componentFor(def, look);
   const route = useRoute();
   const h1 = useRef<HTMLHeadingElement>(null);
   // Screen readers announce the new page; preventScroll keeps the view where navigation put it.
@@ -604,6 +607,7 @@ export function App() {
   }, [theme]);
 
   // The home page comes in two designs: the stack, and the original slide (menu or H). Remembered like the theme.
+  const look = useLook();
   const [home, setHome] = useState<HomeDesign>(() => {
     try {
       return localStorage.getItem('nax-home') === 'slide' ? 'slide' : 'stack';
@@ -666,6 +670,7 @@ export function App() {
       else if (k === 't' || k === 'T') setTheme((x) => (x === 'dark' ? 'light' : 'dark'));
       else if (k === 'j' || k === 'J') setDialog((d) => (d === 'jump' ? null : 'jump'));
       else if (k === 'f' || k === 'F') s.toggleStage();
+      else if (k === 'n' || k === 'N') setLook(getLook() === 'new' ? 'legacy' : 'new');
       else if (s.dialog) return;
       else if ((k === 'h' || k === 'H') && !getRoute().path) s.toggleHome();
       else if (k === '/') openSearch();
@@ -739,6 +744,8 @@ export function App() {
               { label: 'Original slide home page', keys: 'H', on: home === 'slide', run: toggleHome },
               { label: 'Full screen', keys: 'F', on: stage, run: toggleStage },
               { label: 'Dark theme', keys: 'T', on: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+              // Off is the legacy animations, the way they were before the restyle and the camera.
+              { label: 'New animations', keys: 'N', on: look === 'new', run: () => setLook(look === 'new' ? 'legacy' : 'new') },
             ]}
           />
         </div>

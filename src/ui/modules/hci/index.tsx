@@ -3,17 +3,18 @@
 // host touches; then the tiers fold into one node on top-of-rack switches (one bar, drawn throughout),
 // nodes join into a cluster with one storage pool and one Prism, data rebalances onto each new node,
 // and storage controllers grow with the node count while the array keeps two. Every claim is checked in docs/facts.md section 14.
-import './style.css';
+import { Camera, Caption, type Box, type Shot } from '../../components/camera';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { NodeFrame } from '../../components/parts';
-import { Kpis, Points, Show, ease, flowDots, pathLength, phaseAt, prog, type Point } from '../../components/show';
+import { Kpis, Points, Show, ease, phaseAt, prog, type Point } from '../../components/show';
+import { Stream, Trail } from '../../components/trail';
 
-const P = [0, 3.4, 6.8, 10.6, 14.0, 17.4, 21.2, 24.0, 26.4, 29.6];
-const END = 32.8;
+export const P = [0, 3.4, 6.8, 10.6, 14.0, 17.4, 21.2, 24.0, 26.4, 29.6];
+export const END = 32.8;
 
 const PHASES = ['A typical three-tier design', 'A console per tier', 'Adding a host', 'Three tiers, one node', 'Inside a node', 'Three nodes, one cluster', 'Adding a node', 'Data rebalances', 'Growing node by node', 'Controllers grow with it'];
-const CAPTIONS = [
+export const CAPTIONS = [
   'A typical three-tier design runs three tiers (legacy designs differ by vendor): servers for compute on top-of-rack Ethernet switches, a separate storage network of two Fibre Channel switches, and a storage array with two controllers, LUNs and shelves of drives.',
   'Each tier is run on its own: a server console for hosts and VMs, a SAN console for the switches, and an array console for LUNs. Fibre Channel takes specialist skills.',
   'Adding a host touches every tier: cable its HBAs to both switches, zone it on each fabric, mask the array’s LUNs to it, then rescan its storage.',
@@ -191,33 +192,6 @@ const NOTES = [
   { y: 314, was: 'SAN and HBAs', now: 'none; nodes use top-of-rack Ethernet', at: 16.0, lead: false },
 ];
 
-// shortcut: Enterprise AI has its own along(); move both into show.tsx.
-/** A point a fraction f of the way along a polyline. */
-function along(p: Pt[], f: number): Pt {
-  const seg = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]));
-  let d = f * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? Math.min(1, d / seg[i]) : 0;
-      return [p[i][0] + (p[i + 1][0] - p[i][0]) * r, p[i][1] + (p[i + 1][1] - p[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return p[p.length - 1];
-}
-
-/** Dots looping along a polyline at the shared calm speed. */
-function Dots({ path, t, o = 1 }: { path: Pt[]; t: number; o?: number }) {
-  return (
-    <>
-      {flowDots(t, pathLength((f) => along(path, f))).map((f, k) => {
-        const [x, y] = along(path, f);
-        return <circle key={k} cx={x} cy={y} r={4} class="hci-io" style={{ opacity: o }} />;
-      })}
-    </>
-  );
-}
-
 function Vm({ r, fs }: { r: R; fs: number }) {
   return (
     <>
@@ -253,7 +227,7 @@ const HvLabel = ({ r, o }: { r: R; o?: number }) => (
   </text>
 );
 const CtlLabel = ({ r, c, o }: { r: R; c: number; o?: number }) => (
-  <text x={r.x + r.w / 2} y={r.y + 16} text-anchor="middle" class="hci-on-ink d-sub" style={{ fontWeight: 600, opacity: o }}>
+  <text x={r.x + r.w / 2} y={r.y + 16} text-anchor="middle" class="on-cvm d-sub" style={{ fontWeight: 600, opacity: o }}>
     Controller {c ? 'B' : 'A'}
   </text>
 );
@@ -262,6 +236,7 @@ const CtlLabel = ({ r, c, o }: { r: R; c: number; o?: number }) => (
 function Host({ g, i, sel, vms, note }: { g: HostGeom; i: number; sel: boolean; vms: number; note?: string }) {
   return (
     <>
+     <g class={sel ? 'lit' : undefined}>
       <rect {...box(g.frame)} class={`node-box${sel ? ' sel' : ''}`} />
       <Hba g={g} />
       <HostHead r={g.frame} i={i} />
@@ -270,6 +245,7 @@ function Host({ g, i, sel, vms, note }: { g: HostGeom; i: number; sel: boolean; 
           {note}
         </text>
       )}
+     </g>
       {vms > 0 && (
         <g style={{ opacity: vms }}>
           {g.vms.map((v, j) => (
@@ -338,7 +314,7 @@ function NodeBody({ g, n, sel, vms = 1, fold }: { g: NodeGeom; n: number; sel?: 
       ))}
       {fold && fadeOut(kc) > 0 && ctl.map((c, j) => <CtlLabel key={j} r={c} c={j} o={fadeOut(kc)} />)}
       {fadeIn(kc) > 0 && (
-        <text x={cvmAt[0]} y={cvmAt[1]} class="hci-on-ink" style={{ fontSize: `${g.fs(11.5)}px`, fontWeight: 600, opacity: fadeIn(kc) }}>
+        <text x={cvmAt[0]} y={cvmAt[1]} class="on-cvm" style={{ fontSize: `${g.fs(11.5)}px`, fontWeight: 600, opacity: fadeIn(kc) }}>
           CVM
         </text>
       )}
@@ -369,12 +345,45 @@ function Drives({ g, fold, label = 1, used }: { g: NodeGeom; fold?: number; labe
   );
 }
 
+/** Room on the left for the tier labels only while they show; after the fold the cluster is centered. */
+const gutAt = (t: number) => GUT * (1 - prog(t, FOLD - 0.2, FOLD + 0.6));
+/** Where the viewBox starts, left of the drawing's own zero. */
+const offAt = (t: number) => GUT / 2 + gutAt(t) / 2;
+
+/** A part of the drawing for the camera, in the drawing's own coordinates. */
+const look = (x: number, y: number, w: number, h: number) => (t: number): Box => ({ x: x + offAt(t), y, w, h });
+/** The full width of one band of the picture, a tier or a row of parts. */
+const band = (y: number, h: number) => look(-GUT, y, W + GUT, h);
+
+/** The camera points at the part each sentence names; the fold and the single node are left whole. */
+export const SHOTS: Shot[] = [
+  { at: 0 },
+  { at: 1.1, box: band(36, 142), say: 'servers for compute on top-of-rack Ethernet switches,' },
+  { at: 1.7, box: band(190, 42), say: 'a separate storage network of two Fibre Channel switches,' },
+  { at: 2.5, box: band(240, 124), say: 'and a storage array with two controllers, LUNs and shelves of drives.' },
+  { at: 3.2 },
+  { at: 7.5, box: band(76, 156), say: 'cable its HBAs to both switches,' },
+  { at: 8.2, box: look(30, 188, 660, 46), say: 'zone it on each fabric,' },
+  { at: 9.0, box: look(40, 248, 640, 66), say: 'mask the array’s LUNs to it,' },
+  { at: 9.75, box: look(540, 76, 186, 100), say: 'then rescan its storage.' },
+  { at: 10.56 },
+  { at: 18.9, box: look(-6, 34, 440, 206), say: 'Three nodes on top-of-rack Ethernet switches make the smallest standard cluster.' },
+  { at: 20.0, box: look(-6, 132, 440, 148), say: 'Their CVMs work as one Distributed Storage Fabric: a single storage pool across every node’s drives,' },
+  { at: 20.8, box: look(-6, 34, 440, 246), say: 'with each write kept on two nodes.' },
+  { at: 21.8, box: look(nx(3) - 8, 34, NW + 16, 206), say: 'Add a node to the running cluster from Prism.' },
+  { at: 22.8, box: look(-6, 132, nx(3) + NW + 12, 148), say: 'and the storage pool grows.' },
+  { at: 23.8 },
+  { at: 27.2, box: look(nx(4) - 8, 34, NW + 16, 206) },
+  { at: 28.4 },
+  { at: 30.2, box: band(NODE_Y + 50, 30), say: 'Every node brings its own storage controller, so 5 nodes run 5 CVMs,' },
+  { at: 31.6 },
+];
+
 function HciDiagram({ t }: { t: number }) {
   const phase = phaseAt(P, t);
   const tiers = t < FOLD; // before the fold, host 1, the controllers and the shelf drives belong to the 3-tier scene
   const out = (a: number, len: number) => 1 - prog(t, a, a + len);
-  // room on the left for the tier labels only while they show; after the fold the cluster is centered
-  const gut = GUT * out(FOLD - 0.2, 0.8);
+  const vbH = lerp(H_HCI, H, out(17.6, 1.0));
   // the fold: 3-tier parts fade or fly into the node
   const sanOut = out(FOLD, 0.8);
   const hostOut = out(FOLD, 0.6);
@@ -421,7 +430,7 @@ function HciDiagram({ t }: { t: number }) {
   return (
     <svg
       class="diagram hci-dia"
-      viewBox={`${-GUT / 2 - gut / 2} 0 ${W + GUT} ${lerp(H_HCI, H, out(17.6, 1.0))}`}
+      viewBox={`0 0 ${W + GUT} ${vbH}`}
       role="img"
       aria-label={
         phase < 3
@@ -431,6 +440,8 @@ function HciDiagram({ t }: { t: number }) {
             : `A ${Math.max(3, present)}-node Nutanix cluster on top-of-rack Ethernet switches, managed by one Prism: the CVMs pool every node’s drives into one storage pool, each write is kept on two nodes, and there are ${Math.max(3, linked)} storage controllers against a 3-tier array’s 2.${phase === 7 ? ' Data moves onto the new node’s drives.' : ''}`
       }
     >
+     <Camera shots={SHOTS} w={W + GUT} h={vbH}>
+     <g transform={`translate(${offAt(t)} 0)`}>
       {/* each tier labeled on the left as it appears, until the tiers fold into one node */}
       {TIER.map((r, j) => {
         const o = prog(t, [0, 1.0, 1.3][j], [0, 1.0, 1.3][j] + 0.5) * out(FOLD, 0.6);
@@ -477,10 +488,10 @@ function HciDiagram({ t }: { t: number }) {
         )}
       {zone > 0 && (
         <g style={{ opacity: zone }}>
-          {[0, 1].map((f) => [0, 1].map((c) => <polyline key={`${f}-${c}`} points={pts(sanPath(hosts[3], 3, f, c))} class="hci-zone" />))}
+          {[0, 1].map((f) => [0, 1].map((c) => <Trail key={`${f}-${c}`} path={sanPath(hosts[3], 3, f, c)} p={ease(prog(t, TASK[1].at, TASK[1].at + 0.8))} tone="alt" w={5} head={false} />))}
         </g>
       )}
-      {sanFlow > 0 && [0, 1, 2].map((i) => <Dots key={i} path={sanPath(hosts[i], i)} t={t + i * 1.9} o={sanFlow} />)}
+      {sanFlow > 0 && [0, 1, 2].map((i) => <Stream w={6} key={i} path={sanPath(hosts[i], i)} t={t + i * 1.9} o={sanFlow} />)}
 
       {/* hosts */}
       {hosts.map((g, i) => {
@@ -580,7 +591,7 @@ function HciDiagram({ t }: { t: number }) {
             <g key={j} style={{ opacity: k }}>
               <rect {...box(r)} class={`hci-con${t >= task.at && t < task.at + TASK_LEN ? ' on' : ''}`} />
               {lab > 0 && (
-                <g style={{ opacity: lab }}>
+                <g class={t >= task.at && t < task.at + TASK_LEN ? 'lit' : undefined} style={{ opacity: lab }}>
                   {t >= task.at && (
                     <g style={{ opacity: prog(t, task.at, task.at + 0.2) }}>
                       <circle cx={r.x + 15} cy={15} r={8} class="hci-badge" />
@@ -602,7 +613,7 @@ function HciDiagram({ t }: { t: number }) {
         })}
       {prismK > 0 && (
         <g style={{ opacity: ease(prismK) }}>
-          <rect {...box(PRISM)} rx={3} class={`ink-fill hci-prism${joining >= 0 ? ' on' : ''}`} />
+          <rect {...box(PRISM)} rx={3} class="ink-fill hci-prism" />
           {fadeIn(prismK) > 0 && (
             <g style={{ opacity: fadeIn(prismK) }}>
               {joining >= 0 && (
@@ -629,9 +640,9 @@ function HciDiagram({ t }: { t: number }) {
         hosts.map(
           (g, i) =>
             i > 0 &&
-            upK[i] > 0 && <line key={i} x1={upX(g.frame)} x2={upX(g.frame)} y1={g.frame.y} y2={lerp(g.frame.y, TOR.y + TOR.h, upK[i])} class="hci-link" style={{ opacity: hostK[i] * hostOut }} />,
+            upK[i] > 0 && <line key={i} x1={upX(g.frame)} x2={upX(g.frame)} y1={g.frame.y} y2={lerp(g.frame.y, TOR.y + TOR.h, upK[i])} class="wire" style={{ opacity: hostK[i] * hostOut }} />,
         )}
-      {upK[0] > 0 && <line x1={upX(frame1)} x2={upX(frame1)} y1={frame1.y} y2={lerp(frame1.y, TOR.y + TOR.h, upK[0])} class="hci-link" style={{ opacity: hostK[0] }} />}
+      {upK[0] > 0 && <line x1={upX(frame1)} x2={upX(frame1)} y1={frame1.y} y2={lerp(frame1.y, TOR.y + TOR.h, upK[0])} class="wire" style={{ opacity: hostK[0] }} />}
       {/* Prism reaches each node over the network, and nodes 2-5 uplink as they join */}
       {NODES.map((nd, i) => {
         const k = ease(prog(t, nd.link, nd.link + 0.4));
@@ -639,8 +650,8 @@ function HciDiagram({ t }: { t: number }) {
         return (
           k > 0 && (
             <g key={i}>
-              <line x1={cx} x2={cx} y1={PRISM.h} y2={lerp(PRISM.h, TOR.y, k)} class="ink-stroke" stroke-dasharray="3 3" />
-              {i > 0 && <line x1={nx(i) + UP} x2={nx(i) + UP} y1={NODE_Y} y2={lerp(NODE_Y, TOR.y + TOR.h, k)} class="hci-link" />}
+              <line x1={cx} x2={cx} y1={PRISM.h} y2={lerp(PRISM.h, TOR.y, k)} class="wire" />
+              {i > 0 && <line x1={nx(i) + UP} x2={nx(i) + UP} y1={NODE_Y} y2={lerp(NODE_Y, TOR.y + TOR.h, k)} class="wire" />}
             </g>
           )
         );
@@ -691,7 +702,7 @@ function HciDiagram({ t }: { t: number }) {
               </g>
             );
           })}
-          {pool > 0 && <rect x={4} y={NODE_Y + 102} width={pool - 4} height={26} rx={3} class="ink-soft" stroke="var(--ink-line)" />}
+          {pool > 0 && <rect x={4} y={NODE_Y + 102} width={pool - 4} height={26} rx={3} class="ink-soft" />}
           {nodes.map(
             ({ k, g }, i) =>
               k > 0 && (
@@ -706,8 +717,8 @@ function HciDiagram({ t }: { t: number }) {
       {/* inside the node: passthrough and where each tier went */}
       {passDraw > 0 && passOut > 0 && (
         <g style={{ opacity: passOut }}>
-          <polyline points={pts([nodes[0].g.pt(...PASS[0]), nodes[0].g.pt(...PASS[1]), nodes[0].g.pt(PASS[2][0], lerp(PASS[1][1], PASS[2][1], passDraw))])} class="hci-pass" />
-          {passDraw >= 1 && <polyline points={pts([nodes[0].g.pt(...PASS[2]), nodes[0].g.pt(NW - 10, PASS[2][1])])} class="hci-pass" />}
+          <polyline points={pts([nodes[0].g.pt(...PASS[0]), nodes[0].g.pt(...PASS[1]), nodes[0].g.pt(PASS[2][0], lerp(PASS[1][1], PASS[2][1], passDraw))])} class="wire" />
+          {passDraw >= 1 && <polyline points={pts([nodes[0].g.pt(...PASS[2]), nodes[0].g.pt(NW - 10, PASS[2][1])])} class="wire" />}
         </g>
       )}
       {NOTES.map((n) => {
@@ -725,16 +736,16 @@ function HciDiagram({ t }: { t: number }) {
       })}
 
       {/* a VM's I/O through its CVM to the local drives, then copies between nodes */}
-      {passDraw >= 1 && passOut > 0 && <Dots path={LOCAL.map(([x, y]) => nodes[0].g.pt(x, y))} t={t} o={prog(t, FOLDED + 0.6, FOLDED + 0.9) * passOut} />}
+      {passDraw >= 1 && passOut > 0 && <Stream w={6} path={LOCAL.map(([x, y]) => nodes[0].g.pt(x, y))} t={t} o={prog(t, FOLDED + 0.6, FOLDED + 0.9) * passOut} />}
       {Array.from({ length: copies }, (_, i) => {
         // the newest node copies to node 1 until another joins; that dot fades out and back in while it switches
         const from = i === copies - 2 ? COPY_AT[copies - 1] : COPY_AT[i];
         const o = Math.min(prog(t, from, from + 0.4), i === copies - 1 && copies < NODES.length ? out(COPY_AT[copies] - 0.4, 0.4) : 1);
-        return o > 0 && <Dots key={i} path={copyPath(i, (i + 1) % copies)} t={t + i * 1.9} o={o} />;
+        return o > 0 && <Stream w={6} key={i} path={copyPath(i, (i + 1) % copies)} t={t + i * 1.9} o={o} />;
       })}
       {BAL.map((b) => {
         const o = prog(t, b.at, b.at + 0.3) * out(b.at + b.len - 0.3, 0.3);
-        return o > 0 && Array.from({ length: b.to }, (_, i) => <Dots key={`${b.to}-${i}`} path={copyPath(i, b.to)} t={t + i * 0.7} o={o} />);
+        return o > 0 && Array.from({ length: b.to }, (_, i) => <Stream w={6} key={`${b.to}-${i}`} path={copyPath(i, b.to)} t={t + i * 0.7} o={o} />);
       })}
       {/* the pool's labels are drawn last, so no copy dot crosses the words */}
       {!tiers && pool > 0 && (
@@ -747,11 +758,13 @@ function HciDiagram({ t }: { t: number }) {
           each write kept on two nodes (RF2)
         </text>
       )}
+     </g>
+     </Camera>
     </svg>
   );
 }
 
-const STEPS = paced(P, PHASES.map((k, i) => [k, CAPTIONS[i]]));
+export const STEPS = paced(P, PHASES.map((k, i) => [k, CAPTIONS[i]]));
 
 export default function Hci() {
   const clock = useClock({ rate: 1, duration: END, keys: true, poster: END, steps: STEPS });
@@ -767,7 +780,7 @@ export default function Hci() {
       foot={
         <>
           <Follow tone={tone} k={PHASES[phase]}>
-            <p>{CAPTIONS[phase]}</p>
+            <Caption text={CAPTIONS[phase]} shots={SHOTS} t={t} />
           </Follow>
           <Kpis
             items={[
@@ -787,10 +800,10 @@ export default function Hci() {
       </div>
       <Legend
         items={[
-          { color: 'var(--ink)', label: 'Storage controller' },
+          { color: 'var(--part-cvm)', label: 'Storage controller' },
           { color: 'var(--flow)', label: 'Storage traffic' },
           ...(phase < 3 ? [{ color: 'var(--s2)', label: 'Fibre Channel cabling' }] : []),
-          ...(phase === 3 || phase === 4 ? [{ color: 'var(--line-2)', label: 'Drives passed through to the CVM', dashed: true }] : []),
+          ...(phase === 3 || phase === 4 ? [{ color: 'var(--line-2)', label: 'Drives passed through to the CVM' }] : []),
           ...(phase >= 5 ? [{ color: 'var(--s2)', label: 'Data on a drive' }] : []),
         ]}
       />

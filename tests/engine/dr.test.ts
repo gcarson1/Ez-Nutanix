@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { FAIL_AT, STAGES, buildScene, type DrEvent, type Tier } from '../../src/engine/dr';
+import { cameraAt } from '../../src/ui/components/camera';
+import { caption, shotsFor } from '../../src/ui/modules/dr';
 
 const TIERS: Tier[] = ['async', 'nearsync', 'metro'];
 const EVENTS: DrEvent[] = ['planned', 'unplanned'];
@@ -109,5 +111,26 @@ describe('recovery at Site B', () => {
       const ts = s.phases.map((p) => p.t);
       expect([...ts].sort((x, y) => x - y)).toEqual(ts);
     }
+  });
+});
+
+describe('camera', () => {
+  it('moves forward in time, keeps to the caption on screen, and ends on both sites', () => {
+    for (const tier of TIERS) for (const ev of EVENTS) {
+      const s = buildScene(tier, ev);
+      const shots = shotsFor(s);
+      shots.forEach((x, k) => k && expect(x.at).toBeGreaterThan(shots[k - 1].at));
+      for (const { at, say } of shots) {
+        if (!say) continue;
+        const ph = [...s.phases].reverse().find((p) => p.t <= at + 1e-9)!;
+        expect(caption(s, ph.id).text).toContain(say);
+      }
+      expect(cameraAt(shots, s.done + 0.6, 960, 440, 0.5)).toMatchObject({ view: { x: 0, y: 0, w: 960, h: 440 }, dim: 0 });
+    }
+  });
+
+  it('never fades a VM while it live-migrates', () => {
+    const s = buildScene('metro', 'planned');
+    for (const b of s.boot) expect(cameraAt(shotsFor(s), b + 0.25, 960, 440, 0.5).dim).toBeLessThan(0.05);
   });
 });

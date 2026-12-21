@@ -2,14 +2,15 @@
 // step. The steps sit in the right-hand column (click one to jump there) with the outcome, and
 // the picture plays on a loop slowly enough to read each step. The story model lives in scenarios.ts.
 import { useMemo } from 'preact/hooks';
-import './style.css';
 import { useEnum } from '../../../state/route';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, PlayBar } from '../../components/controls';
+import { Caption } from '../../components/camera';
 import { Choice, Outcomes, Show } from '../../components/show';
 import { Icon } from '../../components/Icon';
 import { GauntletDiagram, GauntletLegend } from './GauntletDiagram';
 import { IDS, defFor, frameAt, stepIndex, G_NODES, VMS_PER_NODE, type Copies, type GId } from './scenarios';
+import { shotsFor } from './shots';
 
 const PICKS: Record<GId, { label: string; icon: string }> = {
   disk: { label: 'Drive', icon: 'disk' },
@@ -25,6 +26,7 @@ export default function Failures() {
   const [cp, setCp] = useEnum<'2' | '3'>('cp', '2', ['2', '3']);
   const copies: Copies = sc === 'double' && cp === '3' ? 3 : 2;
   const def = useMemo(() => defFor(sc, copies), [sc, copies]);
+  const shots = useMemo(() => shotsFor(sc, copies), [sc, copies]);
   const clock = useClock({ rate: 1, duration: def.duration, keys: true, poster: def.duration - 0.5, steps: paced(def.steps.map((s) => s.at), def.steps.map((s) => [s.label, s.text])) });
   useRestartOn(clock, [sc, copies]);
   const frame = useMemo(() => frameAt(sc, copies, clock.t), [sc, copies, clock.t]);
@@ -65,7 +67,7 @@ export default function Failures() {
       }
       foot={
         <Follow tone="ink" k={def.steps[step].label}>
-          <p>{def.steps[step].text}</p>
+          <Caption text={def.steps[step].text} shots={shots} t={clock.t} />
         </Follow>
       }
       side={
@@ -85,7 +87,7 @@ export default function Failures() {
       }
     >
       <div class="diagram-scroll">
-        <GauntletDiagram frame={frame} label={`Eight-node cluster in four blocks. ${PICKS[sc].label} failure: ${def.steps[n - 1].text}`} />
+        <GauntletDiagram frame={frame} shots={shots} label={`Eight-node cluster in four blocks. ${PICKS[sc].label} failure: ${def.steps[n - 1].text}`} />
       </div>
       <GauntletLegend items={def.legend} />
       <PlayBar

@@ -7,11 +7,13 @@
 import { useMemo } from 'preact/hooks';
 import { useEnum } from '../../../state/route';
 import { planDomains, type Awareness, type DomainPlan } from '../../../engine/domainspread';
+import { Camera, type Shot } from '../../components/camera';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, ease, phaseAt, prog } from '../../components/show';
 import { NodeFrame, VmBox } from '../../components/parts';
-import { Shape } from './shapes';
+import { Fly, Snap, landing, type Pt } from '../../components/trail';
+import { PieceLine, RebuildLine, Shape, along, laneOf, overTop, xy } from './shapes';
 
 const W = 960;
 const PAD = 8;
@@ -25,23 +27,21 @@ const VMS_PER_NODE = 2;
 const VM_H = 18;
 const VM_ROW = 3 * (VM_H + 3) + 4; // the area under each node's data where its VMs run (up to 3 stacked)
 
-function useDomainTimeline(plan: DomainPlan) {
-  return useMemo(() => {
-    const dt = 0.42;
-    const t0 = 0.5;
-    const writesEnd = t0 + (plan.pieces - 1) * dt + FLIGHT;
-    const fail = writesEnd + 1;
-    const vms = fail + 1.4;
-    const rebuild = vms + 1.6;
-    const gap = 0.16;
-    const done = rebuild + Math.max(0, plan.rebuild.length - 1) * gap + 0.9 + 0.4;
-    const back = done + 2;
-    const end = back + 2.6;
-    return { t0, dt, fail, vms, rebuild, gap, done, back, end };
-  }, [plan]);
+export function domainTimeline(plan: DomainPlan) {
+  const dt = 0.42;
+  const t0 = 0.5;
+  const writesEnd = t0 + (plan.pieces - 1) * dt + FLIGHT;
+  const fail = writesEnd + 1;
+  const vms = fail + 1.4;
+  const rebuild = vms + 1.6;
+  const gap = 0.16;
+  const done = rebuild + Math.max(0, plan.rebuild.length - 1) * gap + 0.9 + 0.4;
+  const back = done + 2;
+  const end = back + 2.6;
+  return { t0, dt, fail, vms, rebuild, gap, done, back, end };
 }
 
-function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useDomainTimeline>; t: number }) {
+function layout(plan: DomainPlan) {
   const { nodes, groups, groupOf } = plan;
   const perGroup = nodes / groups;
   const avail = W - PAD * 2 - (groups - 1) * GROUP_GAP - groups * FP * 2;
@@ -56,6 +56,29 @@ function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useD
   const H = TOP + frameH + 34;
   const groupX = (g: number) => PAD + g * (frameW + GROUP_GAP);
   const nodeX = (n: number) => groupX(groupOf[n]) + FP + (n % perGroup) * (nW + NODE_GAP);
+  return { nW, cols, sz, nH, frameW, frameH, H, groupX, nodeX };
+}
+
+/** The camera goes to what goes down, then the VMs restarting, then the copies being re-created. */
+export function shotsFor(plan: DomainPlan): Shot[] {
+  const tl = domainTimeline(plan);
+  const { nH, frameW, frameH, H, groupX } = layout(plan);
+  const nodeY = TOP + LABEL;
+  const failed = { x: groupX(plan.failedGroup) - 6, y: TOP - 6, w: frameW + 12, h: frameH + 12 };
+  return [
+    { at: 0 },
+    { at: tl.fail, box: failed },
+    { at: tl.vms, box: { x: 0, y: nodeY + nH - VM_ROW - 6, w: W, h: H - (nodeY + nH - VM_ROW - 6) } },
+    { at: tl.rebuild, box: { x: 0, y: 40, w: W, h: nodeY + nH - VM_ROW - 34 } },
+    { at: tl.done },
+    { at: tl.back, box: failed },
+    { at: tl.back + 1.8 },
+  ];
+}
+
+function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof domainTimeline>; t: number }) {
+  const { nodes, groups } = plan;
+  const { nW, cols, sz, nH, frameW, frameH, H, groupX, nodeX } = layout(plan);
   const nodeY = TOP + LABEL;
   const at = (n: number, s: number) => {
     const x0 = nodeX(n) + (nW - cols * sz) / 2;
@@ -75,8 +98,20 @@ function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useD
     const slot = down.has(home) ? VMS_PER_NODE + Math.floor(j / up.length) : v % VMS_PER_NODE;
     return { v, home, host, slot, moved: down.has(home) };
   });
-  const move = ease(prog(t, tl.vms, tl.vms + 0.8));
+  // HA restarts them one after another: each draws its line first, under the nodes, and appears when it lands
+  const movers = vms.filter((m) => m.moved);
+  const moveAt = (m: (typeof vms)[number]) => tl.vms + movers.indexOf(m) * 0.1;
+  const MOVE = 0.9;
+  const vmWay = (m: (typeof vms)[number]): Pt[] => {
+    const [a, b] = [vmAt(m.home, m.v % VMS_PER_NODE), vmAt(m.host, m.slot)];
+    const side = (n: number) => nodeX(n) + 4; // up and down beside the VMs, inside the node
+    const y = laneOf(movers.indexOf(m), movers.length, nodeY + nH + 5, nodeY + nH + 25);
+    return [[a.x, a.y + VM_H / 2], [side(m.home), a.y + VM_H / 2], [side(m.home), y], [side(m.host), y], [side(m.host), b.y + VM_H / 2], [b.x, b.y + VM_H / 2]];
+  };
+  const box = (n: number) => ({ whole: true, x: nodeX(n), y: nodeY, w: nW, h: nH, age: failed && down.has(n) ? t - tl.fail : 0 });
   const src = { x: W / 2, y: 58 };
+  const source = (rb: (typeof plan.rebuild)[number]) => at(rb.from, plan.copies.find((c) => c.piece === rb.piece && c.node === rb.from)!.slot);
+  const rebuildWay = (rb: (typeof plan.rebuild)[number], i: number) => overTop(source(rb), at(rb.to, rb.slot), laneOf(i, plan.rebuild.length, TOP - 6, 60));
   const r = sz * 0.32;
   const word = plan.groupKind === 'rack' ? 'Rack' : 'Block';
   const unavailable = new Set(plan.unavailable);
@@ -88,6 +123,7 @@ function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useD
       role="img"
       aria-label={`${nodes} nodes in ${groups} ${plan.groupKind}s. ${plan.awareness === 'node' ? 'Copies are only kept on different nodes.' : `Copies are kept in different ${plan.groupKind}s.`} ${word} ${plan.failedGroup + 1} fails.`}
     >
+     <Camera shots={shotsFor(plan)} w={W} h={H}>
       <rect class="cp-src" x={W / 2 - 90} y={14} width={180} height={40} />
       <text x={W / 2} y={39} text-anchor="middle" class="cp-src-t">
         Apps write data
@@ -97,10 +133,6 @@ function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useD
         return (
           <g key={`g${g}`}>
             <rect class={`cp-group${isDown ? ' down' : ''}`} x={groupX(g)} y={TOP} width={frameW} height={frameH} />
-            <text x={groupX(g) + FP + 2} y={TOP + 15} class={`cp-group-t${isDown ? ' bad-fill' : isBack && g === plan.failedGroup ? ' ok-fill' : ''}`}>
-              {word} {g + 1}
-              {isDown ? ' · down' : isBack && g === plan.failedGroup ? ' · back up' : ''}
-            </text>
           </g>
         );
       })}
@@ -108,7 +140,14 @@ function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useD
         const isDown = failed && down.has(n);
         return (
           <g key={n}>
-            <NodeFrame x={nodeX(n)} y={nodeY} w={nW} h={nH} title={`N${n + 1}`} tone={isDown ? 'bad' : undefined} status={isDown ? (nW < 80 ? '✕' : '✕ down') : undefined} />
+            <Snap {...box(n)}>
+              <NodeFrame x={nodeX(n)} y={nodeY} w={nW} h={nH} title="" tone={isDown ? 'bad' : undefined} />
+            </Snap>
+            {isDown && (
+              <text x={nodeX(n) + nW - 10} y={nodeY + 18} text-anchor="end" class="d-fine pt-node-s bad-fill">
+                {nW < 80 ? '✕' : '✕ down'}
+              </text>
+            )}
             {isBack && down.has(n) && t < tl.back + 1.6 && (
               <text x={nodeX(n) + nW - 6} y={nodeY + 19} text-anchor="end" class="ok-fill d-fine" style={{ fontWeight: 600 }}>
                 ✓ up
@@ -118,42 +157,68 @@ function Picture({ plan, tl, t }: { plan: DomainPlan; tl: ReturnType<typeof useD
         );
       })}
       {/* VMs: the failed nodes' VMs go down, then HA restarts them on the surviving nodes */}
+      {movers.map((m) => (
+        <Fly key={`m${m.v}`} t={t} a={moveAt(m)} b={moveAt(m) + MOVE} path={vmWay(m)} tone="warn" w={3} />
+      ))}
       {vms.map((m) => {
-        const a = vmAt(m.home, m.v % VMS_PER_NODE);
-        const b = vmAt(m.host, m.slot);
-        const f = m.moved && t >= tl.vms ? move : 0;
-        const off = m.moved && t >= tl.fail && t < tl.vms;
-        const x = a.x + (b.x - a.x) * f;
-        const y = a.y + (b.y - a.y) * f;
-        const state = off ? 'down' : m.moved && f > 0 && f < 1 ? 'moving' : f >= 1 ? 'new' : undefined;
-        return <VmBox key={`vm${m.v}`} x={x} y={y} w={vmW} h={VM_H} name={`vm${m.v + 1}`} state={state} />;
+        const age = t - moveAt(m) - MOVE;
+        const here = !m.moved || age >= 0;
+        const p = here ? vmAt(m.host, m.slot) : vmAt(m.home, m.v % VMS_PER_NODE);
+        return (
+          <g key={`vm${m.v}`} transform={m.moved ? landing(p.x + vmW / 2, p.y + VM_H / 2, age) : undefined}>
+            <Snap {...box(here ? m.host : m.home)}>
+              <VmBox {...p} w={vmW} h={VM_H} name={`vm${m.v + 1}`} state={!m.moved ? undefined : here ? 'new' : t >= tl.fail ? 'down' : undefined} />
+            </Snap>
+          </g>
+        );
       })}
+      {plan.copies.map((c) => (
+        <PieceLine key={`l${c.piece}:${c.node}`} t={t} a={tl.t0 + c.piece * tl.dt} b={tl.t0 + c.piece * tl.dt + FLIGHT} path={overTop(src, at(c.node, c.slot), TOP - 10)} />
+      ))}
+      {plan.rebuild.map((rb, i) => (
+        <RebuildLine key={`l${rb.piece}`} t={t} a={tl.rebuild + i * tl.gap} b={tl.rebuild + i * tl.gap + 0.9} path={rebuildWay(rb, i)} />
+      ))}
+      {Array.from({ length: groups }, (_, g) => {
+        const isDown = failed && g === plan.failedGroup;
+        return (
+          <text key={`g${g}`} x={groupX(g) + FP + 2} y={TOP + 15} class={`cp-group-t${isDown ? ' bad-fill' : isBack && g === plan.failedGroup ? ' ok-fill' : ''}`}>
+            {word} {g + 1}
+            {isDown ? ' · down' : isBack && g === plan.failedGroup ? ' · back up' : ''}
+          </text>
+        );
+      })}
+      {Array.from({ length: nodes }, (_, n) => (
+        <text key={`n${n}`} x={nodeX(n) + 10} y={nodeY + 18} class={`d-label pt-node-t${failed && down.has(n) ? '' : ' cp-nl'}`}>
+          N{n + 1}
+        </text>
+      ))}
       {plan.copies.map((c) => {
         const start = tl.t0 + c.piece * tl.dt;
         if (t < start) return null;
-        const to = at(c.node, c.slot);
         const k = ease(prog(t, start, start + FLIGHT));
         const lost = failed && down.has(c.node);
         // When the block is back, its old copies are no longer needed, except for a piece that had no other copy.
         if (isBack && down.has(c.node) && !unavailable.has(c.piece)) return null;
         const cls = lost ? (unavailable.has(c.piece) ? 'cp-lost gone' : 'cp-lost') : 'cp-copy';
-        return <Shape key={`${c.piece}:${c.node}`} kind={c.piece} x={src.x + (to.x - src.x) * k} y={src.y + (to.y - src.y) * k} r={r} cls={cls} />;
+        return (
+          <Snap key={`${c.piece}:${c.node}`} {...box(c.node)}>
+            <Shape kind={c.piece} {...xy(along(overTop(src, at(c.node, c.slot), TOP - 10), k))} r={r} cls={cls} />
+          </Snap>
+        );
       })}
       {plan.rebuild.map((rb, i) => {
         const start = tl.rebuild + i * tl.gap;
         if (t < start) return null;
-        const fromCopy = plan.copies.find((c) => c.piece === rb.piece && c.node === rb.from)!;
-        const from = at(fromCopy.node, fromCopy.slot);
-        const to = at(rb.to, rb.slot);
         const k = ease(prog(t, start, start + 0.9));
         const fresh = t < start + 1.7;
-        return <Shape key={`rb${rb.piece}`} kind={rb.piece} x={from.x + (to.x - from.x) * k} y={from.y + (to.y - from.y) * k} r={r} cls={fresh ? 'cp-new' : 'cp-copy'} />;
+        return <Shape key={`rb${rb.piece}`} kind={rb.piece} {...xy(along(rebuildWay(rb, i), k))} r={r} cls={fresh ? 'cp-new' : 'cp-copy'} />;
       })}
       {failed && plan.unavailable.length > 0 && (
         <text x={groupX(plan.failedGroup) + frameW / 2} y={TOP + frameH + 22} text-anchor="middle" class="bad-fill cp-warn-t">
           {plan.unavailable.length === 1 ? '1 piece has no copy online' : `${plan.unavailable.length} pieces have no copy online`}
         </text>
       )}
+     </Camera>
     </svg>
   );
 }
@@ -164,17 +229,13 @@ const OPTIONS: { value: Awareness; label: string }[] = [
   { value: 'rack', label: 'Rack' },
 ];
 
-export function DomainsView() {
-  const [aw, setAw] = useEnum<Awareness>('aw', 'block', ['node', 'block', 'rack']);
-  const plan = useMemo(() => planDomains(aw), [aw]);
-  const tl = useDomainTimeline(plan);
+export function captionsOf(plan: DomainPlan): Record<Awareness, { tone: Tone | 'ink'; k: string; text: string }[]> {
   const kind = plan.groupKind;
   const failedName = `${kind === 'rack' ? 'Rack' : 'Block'} ${plan.failedGroup + 1}`;
-  const lost = plan.unavailable.length;
   const VM_LINE = { tone: 'flow' as const, k: 'VMs restart elsewhere', text: `High availability (HA) automatically restarts ${failedName}’s VMs on nodes in the other ${kind}s, once the host is declared failed (about 60 s); the rest is each guest OS booting.` };
   const backLine = () => ({ tone: 'ok' as const, k: `The ${kind} comes back`, text: `${failedName} is back up and its nodes rejoin the cluster. Every piece already has its two copies again, so nothing waits on it.` });
 
-  const captions: Record<Awareness, { tone: Tone | 'ink'; k: string; text: string }[]> = {
+  return {
     block: [
       { tone: 'ink', k: 'Copies land in different blocks', text: '8 nodes in 4 blocks (chassis of 2 nodes). With block awareness, the two copies of every piece go to different blocks.' },
       { tone: 'bad', k: 'A block fails', text: `${failedName} loses power and both of its nodes go down at once. Every piece still has a copy in another block.` },
@@ -200,7 +261,17 @@ export function DomainsView() {
       backLine(),
     ],
   };
-  const starts = [0, tl.fail, tl.vms, tl.rebuild, tl.done, tl.back];
+}
+export const startsOf = (tl: ReturnType<typeof domainTimeline>) => [0, tl.fail, tl.vms, tl.rebuild, tl.done, tl.back];
+
+export function DomainsView() {
+  const [aw, setAw] = useEnum<Awareness>('aw', 'block', ['node', 'block', 'rack']);
+  const plan = useMemo(() => planDomains(aw), [aw]);
+  const tl = useMemo(() => domainTimeline(plan), [plan]);
+  const kind = plan.groupKind;
+  const lost = plan.unavailable.length;
+  const captions = captionsOf(plan);
+  const starts = startsOf(tl);
   const clock = useClock({ rate: 1, duration: tl.end, keys: true, poster: tl.done + 0.5, steps: paced(starts, captions[aw].map((c) => [c.k, c.text])) });
   useRestartOn(clock, [aw]);
   const t = clock.t;
@@ -241,8 +312,9 @@ export function DomainsView() {
         items={[
           { color: 'var(--ink)', label: 'Copy of a piece of data' },
           { color: 'var(--flow)', label: 'Copy being re-created' },
-          { color: 'var(--bad)', dashed: true, label: `Copy lost with the failed ${kind}` },
-          { color: 'var(--ok)', label: 'VM restarted by HA' },
+          { color: 'var(--bad)', label: `Copy lost with the failed ${kind}` },
+          { color: 'var(--warn)', label: 'VM being restarted by HA' },
+          { color: 'var(--ok)', label: 'VM restarted' },
         ]}
       />
       <PlayBar

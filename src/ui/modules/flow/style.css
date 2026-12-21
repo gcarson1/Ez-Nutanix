@@ -1,47 +1,35 @@
 /* Flow module (prefix fl-) */
 /* Network Security */
-.diagram .fl-env { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1; }
-.diagram .fl-env.dev { }
+.diagram .fl-env { fill: var(--card); rx: 8px; }
 .diagram .fl-envlbl { font-weight: 600; fill: var(--muted); }
 .diagram .fl-st { font-weight: 600; }
 .diagram .fl-st.off { fill: var(--muted); }
 .diagram .fl-st.monitor { fill: var(--warn); }
 .diagram .fl-st.enforce { fill: var(--ink-fg); }
-.diagram .fl-wall { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 5; }
-.diagram .fl-wall.enforce { stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: none; }
-.diagram .fl-ext { fill: var(--bg-3); stroke: var(--line-2); }
-.diagram .fl-vm { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
+.diagram .fl-wall { stroke: var(--warn); stroke-width: 4; stroke-linecap: round; opacity: 0.5; }
+.diagram .fl-wall.enforce { stroke: var(--ink); opacity: 1; }
+.diagram .fl-ext { fill: var(--card); rx: 6px; }
+.diagram .fl-vm { fill: var(--part); rx: 6px; }
 .diagram .fl-vm.quar { fill: var(--bad-bg); }
-.diagram .fl-vm.enforce { stroke: var(--ink); stroke-width: 2; }
-.diagram .fl-vm.monitor { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 4; }
-.diagram .fl-vm.quar { stroke: var(--bad); stroke-width: 3; }
-.diagram .fl-shield { fill: var(--bg); stroke: var(--ink); stroke-width: 1.75; stroke-linejoin: round; }
-.diagram .fl-shield.monitor { stroke: var(--warn); }
-.diagram .fl-lane { fill: none; stroke: var(--line-2); stroke-width: 1.5; }
-.diagram .fl-try { fill: none; stroke: var(--bad); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.6; }
-.diagram .fl-dot.app { fill: var(--flow); }
-.diagram .fl-dot.bad { fill: var(--bad); }
-.diagram .fl-stop circle { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 2; }
-.diagram .fl-stop path { fill: none; stroke: var(--ok); stroke-width: 2.5; stroke-linecap: round; }
-.diagram .fl-logged { fill: none; stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: 4 3; }
+.diagram .fl-shield { fill: var(--ink); }
+.diagram .fl-shield.monitor { fill: var(--warn); }
 .diagram .fl-out { font-weight: 700; }
 
 /* Virtual Networking */
-.diagram .fl-vpc { fill: var(--bg); stroke-width: 2; }
-.diagram .fl-vpc.a { stroke: var(--ink); }
-.diagram .fl-vpc.b { stroke: var(--flow); }
+.diagram .fl-vpc { fill: var(--part); }
+.diagram .fl-vpc-k.a { fill: var(--ink); }
+.diagram .fl-vpc-k.b { fill: var(--flow-alt); }
 .diagram .fl-vpc.got, .diagram .fl-netbox.got { fill: var(--ok-bg); }
-.diagram .fl-sw { fill: var(--ink-soft); stroke: var(--ink-line); }
-.diagram .fl-netbox { fill: var(--bg-2); stroke: var(--line-2); }
-.diagram .fl-extline { fill: none; stroke: var(--line-2); stroke-width: 2; }
-.diagram .fl-route { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.diagram .fl-hop { fill: none; stroke: var(--flow); stroke-width: 3; opacity: 0.55; }
-.diagram .fl-pbg { fill: var(--bg); }
-.diagram .fl-pkt { fill: var(--bg); stroke: var(--text-2); stroke-width: 1.5; }
-.diagram .fl-pkt.swap { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 2; }
-.diagram .fl-wrap { fill: var(--bg-3); stroke: var(--ink); stroke-width: 2; }
-.diagram .fl-wrap.b { stroke: var(--flow); }
-.diagram .fl-wrap-t { font-weight: 600; }
+.diagram .fl-sw { fill: var(--zone); rx: 5px; }
+.diagram .fl-bar { fill: var(--zone); }
+.diagram .fl-netbox { fill: var(--card); }
+.diagram .fl-pkt { fill: var(--flow); rx: 5px; }
+.diagram .fl-pkt.swap { fill: var(--warn); }
+.diagram text.fl-pkt-t { fill: var(--on-flow); }
+.diagram .fl-wrap { fill: var(--ink); rx: 7px; }
+.diagram .fl-wrap.b { fill: var(--flow-alt); }
+.diagram text.fl-wrap-t { font-weight: 600; fill: var(--ink-text); }
+.diagram text.fl-wrap-t.b { fill: var(--on-flow); }
 
 /* Policy table (right panel) */
 .fl-pol table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-12); }

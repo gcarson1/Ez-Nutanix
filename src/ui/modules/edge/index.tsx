@@ -2,12 +2,13 @@
 // 2 nodes with a Witness, 3 nodes) and something that happens; pick one and watch the site respond
 // on a loop. Scenario moments live in data.ts.
 import { useMemo } from 'preact/hooks';
-import './style.css';
 import { useEnum } from '../../../state/route';
+import { Camera, type Box, type Shot } from '../../components/camera';
 import { paced, readSecs, useClock, useRestartOn } from '../../components/clock';
 import { Icon } from '../../components/Icon';
 import { Follow, Illus, Legend, PlayBar, type Tone as ChipTone } from '../../components/controls';
-import { Kpis, Show, ease, flowDots, pathLength, phaseAt, prog } from '../../components/show';
+import { Kpis, Show, ease, phaseAt, prog } from '../../components/show';
+import { Snap, Stop, Stream, Trail, landing, type Pt } from '../../components/trail';
 import { EVENTS, MATRIX, SIZES, applies, stepsFor, type EventId, type Size, type Step } from './data';
 
 const SIZE_IDS = SIZES.map((s) => s.id);
@@ -19,27 +20,32 @@ function hold(s: Step): number {
   return Math.max(2.6, 1 + readSecs(s.k, s.text));
 }
 
+export function timelineOf(size: Size, ev: EventId) {
+  const steps = stepsFor(size, ev);
+  const starts: number[] = [];
+  let t = 0;
+  for (const s of steps) {
+    starts.push(t);
+    t += hold(s);
+  }
+  return { steps, starts, end: t, paced: paced(starts, steps.map((s) => [s.k, s.text])) };
+}
+
 function useTimeline(size: Size, ev: EventId) {
-  return useMemo(() => {
-    const steps = stepsFor(size, ev);
-    const starts: number[] = [];
-    let t = 0;
-    for (const s of steps) {
-      starts.push(t);
-      t += hold(s);
-    }
-    return { steps, starts, end: t, paced: paced(starts, steps.map((s) => [s.k, s.text])) };
-  }, [size, ev]);
+  return useMemo(() => timelineOf(size, ev), [size, ev]);
 }
 
 /** Which legend marks a scenario draws at some point, so the legend lists only those. */
 function marksUsed(nodes: number, steps: Step[]) {
-  const m = { stopped: false, restarted: false, healed: false };
+  const m = { stopped: false, restarted: false, healed: false, moved: false };
   steps.forEach((s, i) => {
     const prev = steps[Math.max(0, i - 1)];
     if (s.heal?.length) m.healed = true;
+    const before = new Map(placeVms(nodes, prev).map((v) => [v.id, v.host]));
     for (const v of placeVms(nodes, s)) {
-      if (v.off) m.stopped = true;
+      const from = before.get(v.id)!;
+      if (from !== v.host && (s.planned || prev.planned || s.extra)) m.moved = true;
+      if (v.off || (from !== v.host && stopsOn(s, from))) m.stopped = true;
       else if (v.moved && !s.planned && !prev.planned && !s.extra) m.restarted = true;
     }
   });
@@ -94,14 +100,16 @@ export default function Edge() {
         }
       >
         <div class="diagram-scroll">
-          <SiteDiagram size={size} nodes={nodes} slots={slots} step={step} prev={prev} t={t} t0={tl.starts[idx]} />
+          <SiteDiagram size={size} nodes={nodes} slots={slots} step={step} prev={prev} t={t} t0={tl.starts[idx]} shots={shotsFor(size, ev)} />
         </div>
         <Legend
           items={[
             { color: 'var(--ink)', label: 'VM running' },
             ...(marks.stopped ? [{ color: 'var(--bad)', label: 'VM stopped' }] : []),
             ...(marks.restarted ? [{ color: 'var(--warn)', label: 'VM restarted by HA' }] : []),
-            ...(marks.healed ? [{ color: 'var(--flow)', label: 'Copies being re-created' }] : []),
+            ...(marks.healed || marks.moved
+              ? [{ color: 'var(--flow)', label: [marks.healed && 'Copies being re-created', marks.moved && 'VM moving'].filter(Boolean).join(' · ') }]
+              : []),
           ]}
         />
         <PlayBar
@@ -203,10 +211,11 @@ interface PlacedVm {
   off: boolean;
 }
 
+/** Whether the VMs on node `i` stop in this step: the node failed, or the others cut it off. */
+const stopsOn = (s: Step, i: number) => (!s.planned && !!s.down?.includes(i)) || (!!s.fenced && !!s.cut?.includes(i));
+
 /** Where every VM runs at a moment: VMs of a down node go to `vmsTo` in turn. */
 function placeVms(nodes: number, s: Step): PlacedVm[] {
-  const down = new Set(s.down ?? []);
-  const fenced = new Set(s.fenced ? (s.cut ?? []) : []);
   const all: { id: string; owner: number; host: number }[] = [];
   for (let o = 0; o < nodes; o++)
     for (let k = 0; k < vmsPerNode(nodes); k++) {
@@ -219,7 +228,7 @@ function placeVms(nodes: number, s: Step): PlacedVm[] {
   for (const v of [...all.filter((v) => v.host === v.owner), ...all.filter((v) => v.host !== v.owner)]) {
     const slot = count.get(v.host) ?? 0;
     count.set(v.host, slot + 1);
-    out.push({ id: v.id, host: v.host, slot, moved: v.host !== v.owner, off: !!s.vmsOff || (down.has(v.host) && !s.planned) || fenced.has(v.host) });
+    out.push({ id: v.id, host: v.host, slot, moved: v.host !== v.owner, off: !!s.vmsOff || stopsOn(s, v.host) });
   }
   return out;
 }
@@ -237,12 +246,37 @@ function driveXY(g: Geo, n: number, d: number) {
 const MODE_CLS: Record<string, string> = { 'Two-node mode': 'ok-fill', 'Three-node cluster': 'ok-fill', 'Adding N3': 'flow-fill' };
 const EXTRA_WORD = { new: { w: 'new node', c: 'flow-fill' }, blocked: { w: '✕ cannot join', c: 'bad-fill' } } as const;
 
-function quad(a: { x: number; y: number }, c: { x: number; y: number }, b: { x: number; y: number }, f: number) {
-  const u = 1 - f;
-  return { x: u * u * a.x + 2 * u * f * c.x + f * f * b.x, y: u * u * a.y + 2 * u * f * c.y + f * f * b.y };
+
+/** The part of the site where this step's change happens; nothing for a step about the whole of it. */
+function lookAt(s: Step, prev: Step, nodes: number, g: Geo): Box | undefined {
+  const span = (a: number, b: number, y: number, h: number): Box => ({ x: g.x(a) - 8, y, w: g.x(b) - g.x(a) + g.nw + 16, h });
+  const node = (i: number) => span(i, i, NY - 20, NH + 56);
+  if (s.ask) return { x: DC.x, y: WIT_Y - 24, w: g.x(1) + g.nw - DC.x, h: 130 };
+  if (s.peer && !prev.peer) return span(0, 1, NY - 34, NH + 44);
+  const before = placeVms(nodes, prev);
+  if (placeVms(nodes, s).some((v) => v.host !== before.find((b) => b.id === v.id)!.host)) return span(0, nodes - 1, NY - 20, NH + 56);
+  if (s.heal?.length) return span(Math.min(...s.heal.flat()), Math.max(...s.heal.flat()), NY - 20, NH + 56);
+  // once the fault has been shown, what follows is about the other nodes too
+  // two nodes: the whole site, so the mode label in its corner stays lit
+  if (nodes === 2 && ((s.disk && prev.disk) || (s.down && prev.down))) return { x: SITE.x, y: SITE.y, w: SITE.w, h: SITE.h };
+  if (s.fenced && !prev.fenced) return span(0, nodes - 1, NY - 20, NH + 56);
+  if (s.disk) return node(s.disk[0]);
+  if (s.extra) return node(nodes);
+  const hit = s.down?.[0] ?? s.cut?.[0];
+  if (hit !== undefined) return node(hit);
+  if (s.wan && !prev.wan) return { x: DC.x, y: DC.y - 24, w: SITE.x - DC.x + 20, h: DC.h + 28 };
+  return undefined;
 }
 
-function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; nodes: number; slots: number; step: Step; prev: Step; t: number; t0: number }) {
+/** The camera goes to what each step changes and pulls back for the last one. */
+export function shotsFor(size: Size, ev: EventId): Shot[] {
+  const { steps, starts } = timelineOf(size, ev);
+  const nodes = SIZES.find((x) => x.id === size)!.nodes;
+  const g = geo(nodes + (ev === 'expand' ? 1 : 0), nodes);
+  return steps.map((s, i) => ({ at: starts[i], box: i && i < steps.length - 1 ? lookAt(s, steps[i - 1], nodes, g) : undefined }));
+}
+
+function SiteDiagram({ size, nodes, slots, step, prev, t, t0, shots }: { size: Size; nodes: number; slots: number; step: Step; prev: Step; t: number; t0: number; shots: readonly Shot[] }) {
   const g = geo(slots, nodes);
   const NW = g.nw;
   const nodeX = (_: number, i: number) => g.x(i);
@@ -253,41 +287,54 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
   const wanCut = !!step.wan;
   const vms = placeVms(nodes, step);
   const before = new Map(placeVms(nodes, prev).map((v) => [v.id, v]));
-  const slide = !!(step.planned || prev.planned);
-  const k = ease(prog(t, t0, t0 + 1.2));
-  const fadeIn = prog(t, t0, t0 + 0.8);
-  const wit = (i: number) => {
-    const a = { x: DC.x + DC.w - 16, y: WIT_Y + 27 };
-    const b = { x: nodeX(nodes, i) + NW / 2, y: NY + NH };
-    const c = { x: (a.x + b.x) / 2, y: NY + NH + 60 };
-    return { a, b, c };
+  // VMs that change nodes: each draws its line first, in a lane above the VMs, and appears on the new node when it lands
+  const MOVE = 1.2;
+  const planned = !!(step.planned || prev.planned);
+  const movers = vms.filter((v) => before.get(v.id)!.host !== v.host);
+  const vmWay = (v: PlacedVm): Pt[] => {
+    const [a, b] = [vmXY(g, before.get(v.id)!), vmXY(g, v)];
+    const lane = NY + 61 + movers.indexOf(v) * Math.min(3.5, 9 / Math.max(1, movers.length - 1));
+    // from a lower row, up through the gap beside the VM above
+    const up = (p: { x: number; y: number }): Pt[] => (p.y > NY + 72 ? [[p.x, p.y + VM / 2], [p.x - VM_GAP / 2, p.y + VM / 2], [p.x - VM_GAP / 2, lane]] : [[p.x + VM / 2, p.y], [p.x + VM / 2, lane]]);
+    return [...up(a), ...up(b).reverse()];
+  };
+  /** A node that fails cracks as one piece, with the VMs on it; one that is down for an upgrade does not. */
+  const box = (i: number) => ({ whole: true, x: nodeX(nodes, i), y: NY, w: NW, h: NH, age: !down.has(i) || step.planned ? 0 : step !== prev && prev.down?.includes(i) ? undefined : t - t0 });
+  // each node's own way to the Witness, between the sites and under the nodes; the two never cross
+  const wit = (i: number): Pt[] => {
+    const x = (DC.x + DC.w + SITE.x) / 2 + (i ? -8 : 8);
+    const y = WIT_Y + 27 + (i ? 8 : -8);
+    const lane = NY + NH + (i ? 30 : 21);
+    const n = nodeX(nodes, i) + NW / 2;
+    return [[n, NY + NH], [n, lane], [x, lane], [x, y], [DC.x + DC.w - 16, y]];
   };
 
   return (
     <svg class="diagram edge-dia" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${SIZES.find((s) => s.id === size)!.label} cluster at a branch site, managed from the data center. ${step.k}: ${step.text}`}>
+     <Camera shots={shots} w={W} h={H}>
       {/* data center */}
       <rect x={DC.x} y={DC.y} width={DC.w} height={DC.h} class="frame" />
       <text x={DC.x + 12} y={DC.y - 12} class="edge-cap muted">
         Data center
       </text>
       <rect x={DC.x + 16} y={DC.y + 18} width={DC.w - 32} height={64} class="ink-fill" />
-      <text x={DC.x + DC.w / 2} y={DC.y + 45} text-anchor="middle" class="edge-t" style={{ fill: '#fff' }}>
+      <text x={DC.x + DC.w / 2} y={DC.y + 45} text-anchor="middle" class="edge-t" style={{ fill: 'var(--ink-text)' }}>
         Prism Central
       </text>
-      <text x={DC.x + DC.w / 2} y={DC.y + 66} text-anchor="middle" class="edge-s" style={{ fill: 'rgba(255,255,255,.85)' }}>
+      <text x={DC.x + DC.w / 2} y={DC.y + 66} text-anchor="middle" class="edge-s" style={{ fill: 'var(--ink-text)', opacity: 0.85 }}>
         manages every site
       </text>
       {['Site 2', 'Site 3', 'Site 4'].map((s, i) => (
         <g key={s}>
-          <rect x={DC.x + 16 + i * 74} y={DC.y + 100} width={66} height={34} class="bg3" stroke="var(--line-2)" />
+          <rect x={DC.x + 16 + i * 74} y={DC.y + 100} width={66} height={34} class="node-box" />
           <text x={DC.x + 49 + i * 74} y={DC.y + 122} text-anchor="middle" class="edge-xs muted">
             {s}
           </text>
         </g>
       ))}
       {two && (
-        <g>
-          <rect x={DC.x + 16} y={WIT_Y} width={DC.w - 32} height={54} class={step.ask ? 'ink-soft' : 'bg2'} stroke="var(--ink)" stroke-width={step.ask ? 2.5 : 1.5} />
+        <g class={step.ask ? 'lit' : undefined}>
+          <rect x={DC.x + 16} y={WIT_Y} width={DC.w - 32} height={54} class={`node-box${step.ask ? ' sel' : ''}`} />
           <text x={DC.x + DC.w / 2} y={WIT_Y + 23} text-anchor="middle" class="edge-t">
             Witness VM
           </text>
@@ -297,29 +344,26 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
         </g>
       )}
 
+      <rect x={SITE.x} y={SITE.y} width={SITE.w} height={SITE.h} class="frame" />
       {/* the WAN, with status flowing to Prism Central while it is up */}
-      <line x1={DC.x + DC.w} y1={WAN_Y} x2={SITE.x} y2={WAN_Y} class={wanCut ? 'bad-stroke' : 'edge-link'} stroke-width={2.5} stroke-dasharray={wanCut ? '6 5' : undefined} />
+      <line x1={DC.x + DC.w} y1={WAN_Y} x2={SITE.x} y2={WAN_Y} class={`wire${wanCut ? ' bad' : ''}`} />
+      {wanCut && <Stop x={(DC.x + DC.w + SITE.x) / 2} y={WAN_Y} />}
       <text x={(DC.x + DC.w + SITE.x) / 2} y={WAN_Y - 10} text-anchor="middle" class={`edge-xs ${wanCut ? 'bad-fill' : 'muted'}`}>
         {wanCut ? '✕ WAN down' : 'WAN'}
       </text>
-      {!wanCut && <circle cx={SITE.x - ((t * 0.7) % 1) * (SITE.x - DC.x - DC.w)} cy={WAN_Y} r={4.5} class="edge-beat" />}
+      {!wanCut && <Stream path={[[SITE.x, WAN_Y], [DC.x + DC.w, WAN_Y]]} t={t} tone="ok" w={6} n={1} />}
       {two &&
         [0, 1].map((i) => {
-          const { a, b, c } = wit(i);
+          const p = wit(i);
           return (
             <g key={i}>
-              <path d={`M${a.x} ${a.y} Q ${c.x} ${c.y}, ${b.x} ${b.y}`} fill="none" class={wanCut ? 'bad-stroke' : step.ask ? 'flow-stroke' : 'edge-wit'} stroke-dasharray="4 4" stroke-width={1.5} />
-              {step.ask &&
-                flowDots(t, pathLength((f) => quad(b, c, a, f)), 2).map((f, k) => {
-                  const p = quad(b, c, a, f);
-                  return <circle key={k} cx={p.x} cy={p.y} r={4} class="flow-fill" />;
-                })}
+              <polyline points={p.map((q) => q.join()).join(' ')} class={`wire${wanCut ? ' bad' : ''}`} />
+              {step.ask && <Stream path={p} t={t + i} w={6} n={2} />}
             </g>
           );
         })}
 
       {/* site */}
-      <rect x={SITE.x} y={SITE.y} width={SITE.w} height={SITE.h} class="frame" />
       <text x={SITE.x + 12} y={SITE.y - 12} class="edge-cap muted">
         Branch site
       </text>
@@ -336,7 +380,8 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
         const broken = !!step.peer && i === 0;
         return (
           <g key={`l${i}`}>
-            <line x1={nodeX(nodes, i) + NW} y1={NY + 47} x2={nodeX(nodes, i + 1)} y2={NY + 47} class={broken ? 'bad-stroke' : 'edge-link'} stroke-width={two ? 2.5 : 1.5} stroke-dasharray={broken ? '6 5' : undefined} />
+            <line x1={nodeX(nodes, i) + NW} y1={NY + 47} x2={nodeX(nodes, i + 1)} y2={NY + 47} class={`wire${broken ? ' bad' : ''}`} />
+            {broken && <Stop x={nodeX(nodes, 0) + NW + NG / 2} y={NY + 47} />}
             {broken && (
               <text x={nodeX(nodes, 0) + NW + NG / 2} y={NY - 10} text-anchor="middle" class="edge-s bad-fill">
                 ✕ no link
@@ -353,15 +398,18 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
         const x = nodeX(nodes, i);
         return (
           <g key={i}>
-            <rect x={x} y={NY} width={NW} height={NH} class={`node-box ${isDown ? (planned ? 'warn' : 'down') : off ? 'warn' : ''}`} />
+            <Snap {...box(i)}>
+              <rect x={x} y={NY} width={NW} height={NH} class={`node-box ${isDown ? (planned ? 'warn' : 'down') : off ? 'warn' : ''}`} />
+            </Snap>
             <text x={x + 12} y={NY + 24} class="edge-t">
               N{i + 1}
             </text>
             <text x={x + NW - 12} y={NY + 24} text-anchor="end" class={`edge-xs ${isDown ? (planned ? 'warn-fill' : 'bad-fill') : off ? 'warn-fill' : 'ok-fill'}`}>
               {isDown ? (planned ? '⚠ upgrading' : '✕ down') : off ? `⚠ ${step.cutWord ?? 'cut off'}` : '✓ up'}
             </text>
+           <Snap {...box(i)}>
             <rect x={x + 10} y={NY + 36} width={NW - 20} height={22} class={`cvm ${isDown ? (planned ? 'warn' : 'down') : off ? 'warn' : ''}`} />
-            <text x={x + 18} y={NY + 51} class="edge-xs" style={{ fill: warm ? '#16161b' : '#fff' }}>
+            <text x={x + 18} y={NY + 51} class="edge-xs" style={{ fill: warm ? 'var(--bg)' : 'var(--part-cvm-text)' }}>
               CVM
             </text>
             <text x={x + 12} y={DRIVE_Y - 8} class="edge-xs muted">
@@ -372,6 +420,7 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
               const bad = step.disk && step.disk[0] === i && step.disk[1] === d;
               return <rect key={d} x={x + 10 + d * dw} y={DRIVE_Y} width={dw - 6} height={26} class={`disk${bad ? ' failed' : ''}`} />;
             })}
+           </Snap>
           </g>
         );
       })}
@@ -382,7 +431,7 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
         const word = step.extra === 'cluster' ? null : EXTRA_WORD[step.extra];
         return (
           <g class="edge-new">
-            <rect x={x} y={NY} width={NW} height={NH} class={`node-box ${step.extra === 'blocked' ? 'down' : ''}`} stroke-dasharray="6 5" />
+            <rect x={x} y={NY} width={NW} height={NH} class={`node-box ${step.extra === 'blocked' ? 'down' : ''}`} />
             <text x={x + 12} y={NY + 24} class="edge-t">
               {cluster ? 'New cluster' : `N${nodes + 1}`}
             </text>
@@ -404,33 +453,32 @@ function SiteDiagram({ size, nodes, slots, step, prev, t, t0 }: { size: Size; no
           </g>
         );
       })()}
+      {movers.map((v) => (
+        <Trail key={`m${v.id}`} path={vmWay(v)} p={Math.max(1e-3, ease(prog(t, t0, t0 + MOVE)))} o={1 - prog(t, t0 + MOVE + 1, t0 + MOVE + 1.4)} tone={planned || step.extra ? 'flow' : 'warn'} w={3} />
+      ))}
       {vms.map((v) => {
-        const to = vmXY(g, v);
         const was = before.get(v.id)!;
-        const cls = `vm ${v.off ? 'failed' : v.moved && !step.planned && !prev.planned && !step.extra ? 'restart' : 'hl'}`;
-        if (was.host === v.host || !slide) {
-          const appear = was.host !== v.host ? fadeIn : 1;
-          return <rect key={v.id} x={to.x} y={to.y} width={VM} height={VM} class={cls} style={{ opacity: appear }} />;
-        }
-        const from = vmXY(g, was);
-        return <rect key={v.id} x={from.x + (to.x - from.x) * k} y={from.y + (to.y - from.y) * k} width={VM} height={VM} class={cls} />;
-      })}
-      {(step.heal ?? []).map(([a, b], j) => {
-        const same = a === b;
-        // an arc underneath the drives, within one node or across to another
-        const p0 = driveXY(g, a, same || a > b ? 0 : 3);
-        const p1 = driveXY(g, b, same || a > b ? 3 : 0);
-        const c = { x: (p0.x + p1.x) / 2, y: same ? DRIVE_Y + 52 : NY + NH + 40 + j * 12 };
+        const moves = was.host !== v.host;
+        const at = moves && t < t0 + MOVE ? was : v;
+        const p = vmXY(g, at);
+        const cls = at.off || stopsOn(step, at.host) ? 'failed' : at === v && v.moved && !planned && !step.extra ? 'restart' : 'hl';
         return (
-          <g key={j}>
-            <path d={`M${p0.x} ${p0.y} Q ${c.x} ${c.y}, ${p1.x} ${p1.y}`} fill="none" class="edge-heal" />
-            {flowDots(t, pathLength((f) => quad(p0, c, p1, f)), 3).map((f, k) => {
-              const p = quad(p0, c, p1, f);
-              return <circle key={k} cx={p.x} cy={p.y} r={4.5} class="flow-fill" />;
-            })}
+          <g key={v.id} transform={moves && at === v ? landing(p.x + VM / 2, p.y + VM / 2, t - t0 - MOVE) : undefined}>
+            <Snap {...box(at.host)}>
+              <rect x={p.x} y={p.y} width={VM} height={VM} class={`vm ${cls}`} />
+            </Snap>
           </g>
         );
       })}
+      {(step.heal ?? []).map(([a, b], j) => {
+        const same = a === b;
+        // under the drives, within one node or across to another
+        const p0 = driveXY(g, a, same || a > b ? 0 : 3);
+        const p1 = driveXY(g, b, same || a > b ? 3 : 0);
+        const lane = NY + NH + 10 + (same ? 0 : j * 10);
+        return <Stream key={j} path={[[p0.x, DRIVE_Y + 26], [p0.x, lane], [p1.x, lane], [p1.x, DRIVE_Y + 26]]} t={t} w={6} n={3} />;
+      })}
+     </Camera>
     </svg>
   );
 }

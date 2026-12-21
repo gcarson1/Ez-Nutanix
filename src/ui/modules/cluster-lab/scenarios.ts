@@ -4,7 +4,7 @@
 // Pure (no DOM), so the frames are unit tested.
 import { createCluster, type ClusterConfig, type ClusterState } from '../../../engine/cluster';
 import { applyFailure } from '../../../engine/failures';
-import { arrivalSlots as arrive, ease, flight, prog, rebuilt, settle, type Slot } from './story';
+import { arrivalSlots as arrive, ease, flight, lanes, prog, rebuilt, settle, travel, type Lane, type Slot } from './story';
 
 export { prog, ease };
 export type { Slot };
@@ -46,18 +46,21 @@ export const LAB_CFG: Partial<ClusterConfig> = {
 export type ScenarioId = 'place' | 'migrate' | 'maint' | 'failover' | 'drive' | 'cvm';
 export type NodeLook = 'up' | 'off' | 'entering' | 'maint' | 'returning' | 'cvmdown';
 export type VmLook = 'run' | 'moving' | 'stopped' | 'restarting';
-/** local = copy on the node where its VM runs; copy = any other copy (or every copy, when local isn't the point). */
-export type TileLook = 'local' | 'copy' | 'single' | 'new' | 'off' | 'lost';
-export type ArcKind = 'write' | 'copy' | 'rebuild' | 'localize' | 'read' | 'resync' | 'redirect';
+/** local = copy on the node where its VM runs; copy = any other copy (or every copy, when local isn't the point);
+ *  single = the only copy left after a failure; planned = the only one online while its node is in maintenance. */
+export type TileLook = 'local' | 'copy' | 'single' | 'planned' | 'new' | 'off' | 'lost';
+export type ArcKind = 'write' | 'copy' | 'rebuild' | 'localize' | 'read' | 'remote' | 'resync' | 'redirect';
 
-/** Endpoints for arcs. `lane` is the bottom of a node's card, where network traffic arrives. */
-export type Anchor = { k: 'vm'; at: Slot } | { k: 'cvm'; node: number } | { k: 'disk'; disk: string } | { k: 'lane'; node: number };
+/** Endpoints for lines. `host` is a node's hypervisor, where its VMs' storage I/O leaves it. */
+export type Anchor = { k: 'vm'; at: Slot } | { k: 'cvm'; node: number } | { k: 'disk'; disk: string } | { k: 'host'; node: number };
 
 export interface TileF {
   id: string;
   look: TileLook;
   /** Engine id of the VM whose data this is; the drawing labels it with that VM's number. */
   vm: number;
+  /** Seconds since this copy landed, while it settles. */
+  age?: number;
 }
 
 export interface VmF {
@@ -75,10 +78,28 @@ export interface ArcF {
   kind: ArcKind;
   from: Anchor;
   to: Anchor;
-  /** Positions (0..1) of the moving dots along the arc. */
-  dots: number[];
-  /** Sim time for dots looping along the whole arc at the shared calm speed (drawn by the diagram). */
+  /** How far along its route the line is drawn (0..1), and its opacity as it fades. */
+  p: number;
+  o: number;
+  /** Its lane under the cards (0 is the top one). */
+  lane: Lane;
+  /** Engine id of the VM whose data is moving. */
+  vm?: number;
+  /** Sim time for traffic that keeps flowing along the whole route (no start or end of its own). */
   flow?: number;
+}
+
+/** The route of a VM that changes nodes; the line stays after the VM has landed, until its step ends. */
+export interface MoveF {
+  vm: number;
+  from: Slot;
+  to: Slot;
+  p: number;
+  o: number;
+  lane: number;
+  look: 'moving' | 'restarting';
+  /** Seconds since it landed. */
+  age: number;
 }
 
 export interface Frame {
@@ -88,6 +109,9 @@ export interface Frame {
   tiles: Map<string, TileF[]>;
   failedDisks: string[];
   arcs: ArcF[];
+  moves?: MoveF[];
+  /** Seconds since the part that is down failed. */
+  age?: number;
   /** Show the "one storage pool" bracket under the drives. */
   pool: boolean;
   /** The VM the story is about right now: it and its data tiles stay bright, everything else dims. */
@@ -200,10 +224,28 @@ function group(recs: Rec[], t: number, look: (r: Rec) => TileLook | null): Map<s
     if (r.goneAt !== undefined && t >= r.goneAt) continue;
     const l = look(r);
     if (!l) continue;
-    out.get(r.disk)!.push({ id: r.id, look: l, vm: items[r.item].vm });
+    out.get(r.disk)!.push({ id: r.id, look: l, vm: items[r.item].vm, age: r.bornAt === undefined ? undefined : t - r.bornAt });
   }
   return out;
 }
+
+/** Lines for copies in flight at time t, one lane each. `until` is when their step ends. */
+function copyArcs(kind: ArcKind, list: { item: number; from: string; to: string; start: number; end: number }[], until: number, t: number): ArcF[] {
+  const arcs: ArcF[] = [];
+  for (const r of lanes(list, until)) {
+    const at = travel(t, r);
+    if (at) arcs.push({ id: `${kind}${r.item}-${r.to}`, kind, from: { k: 'disk', disk: r.from }, to: { k: 'disk', disk: r.to }, ...at, lane: r.lane, vm: lab().s0.items[r.item].vm });
+  }
+  return arcs;
+}
+
+const ALONE: Lane = { i: 0, n: 1 };
+
+/** Traffic that keeps flowing, such as reads. */
+const stream = (id: string, kind: ArcKind, from: Anchor, to: Anchor, flow: number): ArcF => ({ id, kind, from, to, p: 1, o: 1, lane: ALONE, flow });
+
+/** When the step of `id` that contains time `t` ends. */
+const stepEnds = (id: ScenarioId, t: number) => SCENARIOS[id].steps.find((s) => s.at > t)?.at ?? SCENARIOS[id].duration;
 
 /** Slots that VMs arriving at a node take, in arrival order (after the home slots). */
 const arrivalSlots = (moves: { vm: number; to: number }[]) => arrive(moves, VMS_PER_NODE);
@@ -233,10 +275,13 @@ function placeFrame(t: number): Frame {
   });
   const at = L.home.get(vm)!;
   const arcs: ArcF[] = [];
-  if (t >= PLACE.w1[0] && t < PLACE.w1[1]) arcs.push({ id: 'w1', kind: 'write', from: { k: 'vm', at }, to: { k: 'cvm', node: at.node }, dots: [prog(t, PLACE.w1[0], PLACE.w1[1])] });
-  if (t >= PLACE.w2[0] && t < PLACE.w2[1]) arcs.push({ id: 'w2', kind: 'write', from: { k: 'cvm', node: at.node }, to: { k: 'disk', disk: local.disk }, dots: [prog(t, PLACE.w2[0], PLACE.w2[1])] });
-  if (t >= PLACE.copy[0] && t < PLACE.copy[1] + 0.4)
-    arcs.push({ id: 'cp', kind: 'copy', from: { k: 'disk', disk: local.disk }, to: { k: 'disk', disk: remote.disk }, dots: t < PLACE.copy[1] ? [prog(t, PLACE.copy[0], PLACE.copy[1])] : [] });
+  const line = (id: string, kind: ArcKind, span: readonly [number, number], from: Anchor, to: Anchor) => {
+    const p = travel(t, { start: span[0], end: span[1], hold: stepEnds('place', span[1]) });
+    if (p) arcs.push({ id, kind, from, to, ...p, lane: ALONE, vm });
+  };
+  // One write: from the VM through its CVM to a drive, then on to a second CVM and its drive.
+  line('w', 'write', [PLACE.w1[0], PLACE.w2[1]], { k: 'vm', at }, { k: 'disk', disk: local.disk });
+  line('cp', 'copy', PLACE.copy, { k: 'cvm', node: at.node }, { k: 'disk', disk: remote.disk });
   return {
     nodes: Array(NODES).fill('up'),
     vms: homeVms(L),
@@ -322,29 +367,26 @@ function migrateFrame(t: number): Frame {
   if (t < MIG.fly[0]) {
     for (const it of myItems) {
       const m = it.members.find((x) => x.node === home.node);
-      if (m) arcs.push({ id: `rl${it.id}`, kind: 'read', from: { k: 'disk', disk: m.disk }, to: { k: 'vm', at }, dots: [], flow: t + it.id * 0.9 });
+      if (m) arcs.push(stream(`rl${it.id}`, 'read', { k: 'disk', disk: m.disk }, { k: 'vm', at }, t + it.id * 0.9));
     }
   } else if (arrived && t < MIG.loc[0]) {
     for (const it of myItems) {
       const local = it.members.find((x) => x.node === MIG.to);
       const src = local ?? it.members.find((x) => x.node === home.node) ?? it.members[0];
       // Data already on Node 2 is read locally; the rest crosses the network from its old node.
-      const to: Anchor = local ? { k: 'vm', at } : { k: 'lane', node: MIG.to };
-      arcs.push({ id: `rr${it.id}`, kind: 'read', from: { k: 'disk', disk: src.disk }, to, dots: [], flow: t + it.id * 0.9 });
+      arcs.push(stream(`rr${it.id}`, local ? 'read' : 'remote', { k: 'disk', disk: src.disk }, { k: 'vm', at }, t + it.id * 0.9));
     }
   } else if (arrived && t < MIG.end) {
-    for (const mv of P.moves) {
-      if (t >= mv.start && t < mv.end + 0.3)
-        arcs.push({ id: `lz${mv.item}`, kind: 'localize', from: { k: 'disk', disk: mv.from.disk }, to: { k: 'disk', disk: mv.to.disk }, dots: t < mv.end ? [prog(t, mv.start, mv.end)] : [] });
-    }
+    arcs.push(...copyArcs('localize', P.moves.map((mv) => ({ ...mv, from: mv.from.disk, to: mv.to.disk })), MIG.end - 0.5, t));
   } else if (t >= MIG.end) {
     for (const it of myItems) {
       const mv = P.moves.find((x) => x.item === it.id);
       const disk = mv ? mv.to.disk : it.members.find((x) => x.node === MIG.to)?.disk;
-      if (disk) arcs.push({ id: `rl2${it.id}`, kind: 'read', from: { k: 'disk', disk }, to: { k: 'vm', at }, dots: [], flow: t + it.id * 0.9 });
+      if (disk) arcs.push(stream(`rl2${it.id}`, 'read', { k: 'disk', disk }, { k: 'vm', at }, t + it.id * 0.9));
     }
   }
-  return { nodes: Array(NODES).fill('up'), vms, tiles, failedDisks: [], arcs, pool: false, focus: vm };
+  const path = travel(t, { start: MIG.fly[0], end: MIG.fly[1], hold: stepEnds('migrate', MIG.fly[1]) });
+  return { nodes: Array(NODES).fill('up'), vms, tiles, failedDisks: [], arcs, moves: path ? [{ vm, from: home, to: P.dest, ...path, lane: 0, look: 'moving' }] : [], pool: false, focus: vm };
 }
 
 // ── 3. Planned shutdown (maintenance) ────────────────────────────────────────
@@ -398,7 +440,7 @@ function maintFrame(t: number): Frame {
       if (down) return 'off';
       return behind(r.item) ? 'new' : 'copy';
     }
-    if (P.partners.has(r.item) && (down || behind(r.item))) return 'single';
+    if (P.partners.has(r.item) && (down || behind(r.item))) return 'planned';
     return 'copy';
   });
   const n = P.order.length;
@@ -414,12 +456,22 @@ function maintFrame(t: number): Frame {
     if (t < back.b) return { ...v, at: dest, to: v.at, p: back.p, look: 'moving' as VmLook };
     return v;
   });
-  const arcs: ArcF[] = [];
-  for (const r of P.resync) {
-    if (t >= r.start && t < r.end + 0.25)
-      arcs.push({ id: `rs${r.item}`, kind: 'resync', from: { k: 'disk', disk: r.from }, to: { k: 'disk', disk: r.to }, dots: t < r.end ? [prog(t, r.start, r.end)] : [] });
-  }
-  return { nodes, vms, tiles, failedDisks: [], arcs, pool: false };
+  const moves: MoveF[] = P.order.flatMap((vm, k) => {
+    const home = L.home.get(vm)!;
+    const away = P.away.get(vm)!;
+    return [
+      { span: MAINT.fly, from: home, to: away },
+      { span: MAINT.flyBack, from: away, to: home },
+    ].flatMap(({ span, from, to }) => flightPath('maint', vm, k, n, span, from, to, 'moving', t));
+  });
+  return { nodes, vms, tiles, failedDisks: [], arcs: copyArcs('resync', P.resync, stepEnds('maint', P.ok), t), moves, pool: false };
+}
+
+/** The line behind the k-th of n VMs that change nodes during `span`. */
+function flightPath(id: ScenarioId, vm: number, k: number, n: number, span: readonly [number, number], from: Slot, to: Slot, look: MoveF['look'], t: number): MoveF[] {
+  const f = flight(t, k, span, n);
+  const at = travel(t, { start: f.a, end: f.b, hold: stepEnds(id, f.b) });
+  return at ? [{ vm, from, to, ...at, lane: k, look }] : [];
 }
 
 // ── 4. VM failover (node failure) ────────────────────────────────────────────
@@ -481,12 +533,9 @@ function failoverFrame(t: number): Frame {
     if (t < f.b) return { ...v, to: P.restarts[k].dest, p: f.p, look: 'restarting' as VmLook };
     return { ...v, at: P.restarts[k].dest };
   });
-  const arcs: ArcF[] = [];
-  for (const r of P.rebuilds) {
-    if (t >= r.start && t < r.end + 0.25)
-      arcs.push({ id: `rb${r.item}-${r.to}`, kind: 'rebuild', from: { k: 'disk', disk: r.from }, to: { k: 'disk', disk: r.to }, dots: t < r.end ? [prog(t, r.start, r.end)] : [] });
-  }
-  return { nodes, vms, tiles, failedDisks: [], arcs, pool: false, rebuilding: rebuildingNodes(P.rebuilds, t) };
+  const arcs = copyArcs('rebuild', P.rebuilds, stepEnds('failover', FAIL.rebuild[0]), t);
+  const moves = P.restarts.flatMap((r, k) => flightPath('failover', r.vm, k, n, FAIL.fly, L.home.get(r.vm)!, r.dest, 'restarting', t));
+  return { nodes, vms, tiles, failedDisks: [], arcs, moves, age: t - FAIL.at, pool: false, rebuilding: rebuildingNodes(P.rebuilds, t) };
 }
 
 // ── 5. Drive failure ─────────────────────────────────────────────────────────
@@ -533,12 +582,8 @@ function driveFrame(t: number): Frame {
     if (failed && P.affected.has(r.item) && t < (doneAt.get(r.item) ?? Infinity)) return 'single';
     return 'copy';
   });
-  const arcs: ArcF[] = [];
-  for (const r of P.rebuilds) {
-    if (t >= r.start && t < r.end + 0.25)
-      arcs.push({ id: `rb${r.item}-${r.to}`, kind: 'rebuild', from: { k: 'disk', disk: r.from }, to: { k: 'disk', disk: r.to }, dots: t < r.end ? [prog(t, r.start, r.end)] : [] });
-  }
-  return { nodes: Array(NODES).fill('up'), vms: homeVms(L), tiles, failedDisks: failed ? [DRIVE.disk] : [], arcs, pool: false, rebuilding: rebuildingNodes(P.rebuilds, t) };
+  const arcs = copyArcs('rebuild', P.rebuilds, stepEnds('drive', DRIVE.rebuild[0]), t);
+  return { nodes: Array(NODES).fill('up'), vms: homeVms(L), tiles, failedDisks: failed ? [DRIVE.disk] : [], arcs, age: t - DRIVE.at, pool: false, rebuilding: rebuildingNodes(P.rebuilds, t) };
 }
 
 // ── 6. CVM failure ───────────────────────────────────────────────────────────
@@ -557,8 +602,8 @@ function cvmFrame(t: number): Frame {
     return partners.has(r.item) ? 'single' : 'copy';
   });
   const redirected = t >= CVMF.redirect && t < CVMF.back;
-  const arcs: ArcF[] = redirected ? [{ id: 'rd', kind: 'redirect', from: { k: 'lane', node: CVMF.node }, to: { k: 'cvm', node: CVMF.serve }, dots: [], flow: t }] : [];
-  return { nodes, vms: homeVms(L), tiles, failedDisks: [], arcs, pool: false, tag: redirected ? { node: CVMF.serve, text: 'Serving Node 2’s I/O' } : undefined };
+  const arcs: ArcF[] = redirected ? [stream('rd', 'redirect', { k: 'host', node: CVMF.node }, { k: 'cvm', node: CVMF.serve }, t)] : [];
+  return { nodes, vms: homeVms(L), tiles, failedDisks: [], arcs, age: t - CVMF.at, pool: false, tag: redirected ? { node: CVMF.serve, text: 'Serving Node 2’s I/O' } : undefined };
 }
 
 // ── scenario copy ────────────────────────────────────────────────────────────
@@ -625,7 +670,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
     why: 'Upgrades and hardware fixes do not need VM downtime. Life Cycle Manager (LCM) runs this sequence for each node in turn.',
     legend: [
       { look: 'copy', label: 'Copy of a piece of data' },
-      { look: 'single', label: 'Only one copy online' },
+      { look: 'planned', label: 'Only one copy online' },
       { look: 'off', label: 'Offline while in maintenance' },
       { look: 'new', label: 'Copy catching up' },
     ],
@@ -653,7 +698,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { look: 'new', label: 'Copy being re-created' },
     ],
     duration: 19,
-    poster: 12.5,
+    poster: 15.5,
   },
   drive: {
     id: 'drive',
@@ -699,7 +744,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
       { look: 'arc-redirect', label: 'Host I/O redirected to another CVM' },
     ],
     duration: 17,
-    poster: 8,
+    poster: 11,
   },
 };
 

@@ -1,7 +1,7 @@
 // The file is sometimes viewed inside an embedded preview that loads it as an
 // about:srcdoc iframe. There, history.replaceState with a URL throws a SecurityError.
 // The app must keep working (state lives in memory) and must not log errors.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

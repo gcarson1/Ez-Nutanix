@@ -4,7 +4,7 @@
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Points, Show, ease, phaseAt, prog, type Point } from '../../components/show';
-import './style.css';
+import { Fly, route, type Pt } from '../../components/trail';
 
 type Enc = 'off' | 'native' | 'ext';
 
@@ -127,6 +127,10 @@ function TheftDiagram({ enc, t }: { enc: Enc; t: number }) {
   const off = (n: number, d: number) => (n === STOLEN_NODE && d === STOLEN_DRIVE ? driveOff : { x: 0, y: 0 });
   const gateEnd = GATE.y + GATE.h;
 
+  const wayTo = (n: number, d: number, s: number): Pt[] => {
+    const to = slot(n, d, s);
+    return [[SRC.x, SRC.y], [SRC.x, GATE.y + GATE.h + 6], [to.x, GATE.y + GATE.h + 6], [to.x, to.y]];
+  };
   const pieces = Array.from({ length: PIECES }, (_, i) => {
     const t0 = W0 + i * DT;
     if (t < t0) return null;
@@ -136,18 +140,10 @@ function TheftDiagram({ enc, t }: { enc: Enc; t: number }) {
     const to = slot(n, d, s);
     const o = off(n, d);
     const k = ease(prog(t, t0, t0 + FLIGHT));
-    // straight down through the encryption step, then out to its drive
-    const lead = (gateEnd + 6 - SRC.y) / (gateEnd + 6 - SRC.y + Math.hypot(to.x - SRC.x, to.y - gateEnd - 6));
-    let x: number;
-    let y: number;
-    if (k < lead) {
-      x = SRC.x;
-      y = SRC.y + (gateEnd + 6 - SRC.y) * (k / lead);
-    } else {
-      const f = (k - lead) / (1 - lead);
-      x = SRC.x + (to.x - SRC.x) * f + o.x;
-      y = gateEnd + 6 + (to.y - gateEnd - 6) * f + o.y;
-    }
+    // straight down through the encryption step, then across and down to its drive
+    const g = route(wayTo(n, d, s));
+    const [gx, gy] = g.at(g.len * k);
+    const [x, y] = k < 1 ? [gx, gy] : [to.x + o.x, to.y + o.y];
     const stolen = n === STOLEN_NODE && d === STOLEN_DRIVE;
     if (on && y > gateEnd) return <Cipher key={i} x={x} y={y} />;
     return <Piece key={i} kind={i} x={x} y={y} cls={`sc-piece${stolen && result && !on ? ' exposed' : ''}`} />;
@@ -165,7 +161,7 @@ function TheftDiagram({ enc, t }: { enc: Enc; t: number }) {
       </defs>
 
       {/* apps and the encryption step */}
-      <rect x={SRC.x - 90} y={8} width={180} height={34} class="bg3" stroke="var(--line-2)" />
+      <rect x={SRC.x - 90} y={8} width={180} height={34} class="node-box" />
       <text x={SRC.x} y={31} text-anchor="middle" class="sc-t">
         Apps write data
       </text>
@@ -182,7 +178,7 @@ function TheftDiagram({ enc, t }: { enc: Enc; t: number }) {
       {/* key manager */}
       {enc === 'native' && (
         <g>
-          <line x1={GATE.x + GATE.w} y1={GATE.y + GATE.h / 2} x2={390} y2={GATE.y + GATE.h / 2} class="sc-keyline" />
+          <line x1={GATE.x + GATE.w} y1={GATE.y + GATE.h / 2} x2={390} y2={GATE.y + GATE.h / 2} class="wire" />
           <rect x={390} y={GATE.y} width={186} height={GATE.h} class="sc-km" />
           <Key x={406} y={GATE.y + GATE.h / 2} />
           <text x={436} y={GATE.y + 21} class="sc-s" style={{ fontWeight: 600 }}>
@@ -192,7 +188,7 @@ function TheftDiagram({ enc, t }: { enc: Enc; t: number }) {
       )}
       {enc === 'ext' && (
         <g>
-          <line x1={GATE.x + GATE.w} y1={GATE.y + GATE.h / 2} x2={KMS.x} y2={GATE.y + GATE.h / 2} class="sc-keyline" />
+          <line x1={GATE.x + GATE.w} y1={GATE.y + GATE.h / 2} x2={KMS.x} y2={GATE.y + GATE.h / 2} class="wire" />
           <rect x={KMS.x} y={KMS.y} width={KMS.w} height={KMS.h} class="sc-km" />
           <Key x={KMS.x + 16} y={KMS.y + KMS.h / 2} />
           <text x={KMS.x + 46} y={KMS.y + 25} class="sc-s" style={{ fontWeight: 600 }}>
@@ -246,6 +242,9 @@ function TheftDiagram({ enc, t }: { enc: Enc; t: number }) {
         );
       })}
 
+      {Array.from({ length: PIECES }, (_, i) => (
+        <Fly key={i} t={t} a={W0 + i * DT} b={W0 + i * DT + FLIGHT} end={W0 + i * DT + FLIGHT} path={wayTo(i % NODES, Math.floor(i / NODES) % DRIVES, Math.floor(i / (NODES * DRIVES)))} w={5} head={false} />
+      ))}
       {pieces}
 
       {result && (

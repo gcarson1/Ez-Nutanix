@@ -7,8 +7,8 @@ import { useEnum } from '../../../state/route';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Show, Tabs, ease, phaseAt, prog } from '../../components/show';
+import { Fly } from '../../components/trail';
 import { Compare } from './compare';
-import './style.css';
 
 const DISK = 500;
 const CHANGED = 20;
@@ -56,7 +56,7 @@ const MW = 540;
 const MMAX = 5 * DISK;
 const H = MY + 66;
 
-function Row({ y, name, sub, own, note, noteCls, dashed, o = 1, alone }: { y: number; name: string; sub: string; own: number; note: string; noteCls?: string; dashed?: boolean; o?: number; alone?: boolean }) {
+function Row({ y, name, sub, own, note, noteCls, o = 1, alone }: { y: number; name: string; sub: string; own: number; note: string; noteCls?: string; o?: number; alone?: boolean }) {
   return (
     <g style={{ opacity: o }}>
       <text class="d-label" x={8} y={y + 16} style={{ fontWeight: 600 }}>
@@ -65,7 +65,7 @@ function Row({ y, name, sub, own, note, noteCls, dashed, o = 1, alone }: { y: nu
       <text x={8} y={y + 32} class="muted d-sub">
         {sub}
       </text>
-      <rect x={BX} y={y} width={gb(DISK - own)} height={ROW_H} class={alone ? 'sn-own' : 'sn-shared'} stroke-dasharray={dashed ? '5 4' : undefined} />
+      <rect x={BX} y={y} width={gb(DISK - own)} height={ROW_H} class={alone ? 'sn-own' : 'sn-shared'} />
       {own > 0.05 && <rect x={BX + gb(DISK - own)} y={y} width={gb(own)} height={ROW_H} class="sn-own" />}
       <text x={BX + 12} y={y + 24} class={`${alone ? 'sn-on-own' : ''} d-label`} style={{ fontWeight: 600 }}>
         {DISK} GB disk
@@ -88,15 +88,10 @@ function SnapDiagram({ t }: { t: number }) {
   const saved = s.full - s.stored;
   return (
     <svg class="diagram sn-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`sql-prod, a ${DISK} GB VM, gets a snapshot before a patch, is restored from it when the patch fails, then three clones go to dev, test and analytics. ${Math.round(s.stored)} GB are stored, against ${s.full.toLocaleString('en-US')} GB for full copies.`}>
-      <defs>
-        <marker id="sn-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0 L10 5 L0 10 z" fill="var(--warn)" />
-        </marker>
-      </defs>
       <Row y={rowY[0]} name="sql-prod" sub="production VM disk" own={s.changed} alone={!anyShare} note={quiet(t) ? '' : prodNote} noteCls={s.broken ? 'bad-fill' : s.restored ? 'ok-fill' : undefined} />
       {s.snap > 0 && (
         <g style={{ transform: `translateY(${(1 - s.snap) * (rowY[0] - rowY[1])}px)` }}>
-          <Row y={rowY[1]} name="Snapshot · 9:00" sub="before the patch" own={s.changed} dashed note={quiet(t) ? '' : snapNote} o={0.3 + 0.7 * s.snap} />
+          <Row y={rowY[1]} name="Snapshot · 9:00" sub="before the patch" own={s.changed} note={quiet(t) ? '' : snapNote} o={0.3 + 0.7 * s.snap} />
         </g>
       )}
       {s.sc >= 4 && (
@@ -138,7 +133,7 @@ function SnapDiagram({ t }: { t: number }) {
           <text x={BX + BW + 2} y={rowY[0] - 20} text-anchor="end" class="warn-fill d-sub" style={{ fontWeight: 600 }}>
             all on the same cluster as production
           </text>
-          <line x1={BX + BW + 10} x2={BX + BW + 34} y1={rowY[2] + 46} y2={rowY[2] + 46} class="sn-rep" marker-end="url(#sn-ar)" />
+          <Fly t={t} a={S[6] + 0.3} b={S[6] + 1.1} path={[[BX + BW + 10, rowY[2] + 46], [BX + BW + 40, rowY[2] + 46]]} tone="warn" />
           <rect x={BX + BW + 40} y={rowY[2]} width={W - BX - BW - 46} height={92} class="sn-site" />
           <text class="d-label" x={BX + BW + 54} y={rowY[2] + 26} style={{ fontWeight: 600 }}>
             Another site

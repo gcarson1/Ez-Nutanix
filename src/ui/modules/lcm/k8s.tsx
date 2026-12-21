@@ -7,8 +7,8 @@ import { useEnum } from '../../../state/route';
 import { stepsFrom, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, ease, phaseAt } from '../../components/show';
+import { Capsule, Stream } from '../../components/trail';
 import { FLEET, TIMING, clusterState, planRollout, waveGroups, type ClusterState, type ClusterStatus, type FleetCluster, type Plan } from '../../../engine/nkp-upgrade';
-import './k8s.css';
 
 type Run = 'ok' | 'fail';
 
@@ -102,13 +102,8 @@ function ClusterBox({ c, s, x, y }: { c: FleetCluster; s: ClusterState; x: numbe
     );
     if (cur.phase === 'drain') {
       // Pods leave the draining node for the new one, under the row of nodes.
-      pods = [0, 0.5].map((off) => {
-        const q = (p * 2 + off) % 1;
-        const k = ease(q);
-        const px = sx(cur.index) + SQ / 2 + (endX - sx(cur.index)) * k;
-        const py = sy + SQ + 5 + Math.sin(Math.PI * q) * 9;
-        return <circle key={off} class="nkp-pod" cx={px} cy={py} r={3.5} />;
-      });
+      const [from, to, under] = [sx(cur.index) + SQ / 2, endX + SQ / 2, sy + SQ + 10];
+      pods = [0, 0.5].map((off) => <Capsule key={off} path={[[from, sy + SQ], [from, under], [to, under], [to, sy + SQ]]} f={(p * 2 + off) % 1} w={5} />);
     }
   }
   const off = s.status === 'halted';
@@ -134,26 +129,20 @@ function ClusterBox({ c, s, x, y }: { c: FleetCluster; s: ClusterState; x: numbe
   );
 }
 
-const LEGEND: { cls: string; color: string; dashed?: boolean; label: string }[] = [
+const LEGEND: { cls: string; color: string; label: string }[] = [
   { cls: 'old', color: 'var(--line-2)', label: `Node on ${FROM}` },
   { cls: 'new', color: 'var(--ink)', label: `Node on ${TO}` },
-  { cls: 'joining', color: 'var(--flow)', dashed: true, label: 'New node joining' },
+  { cls: 'joining', color: 'var(--flow)', label: 'New node joining' },
   { cls: 'old drain', color: 'var(--warn)', label: 'Old node draining' },
   { cls: 'failed', color: 'var(--bad)', label: 'Failed its health check' },
 ];
 
 function FleetDiagram({ run, plan, states, t }: { run: Run; plan: Plan; states: Map<string, ClusterState>; t: number }) {
   const wave = phaseAt(plan.waves, t);
-  const cyc = (t / (RATE[run] * 1.8)) % 1;
   return (
     <svg class="diagram nkp-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`A fleet of ${FLEET.length} Kubernetes clusters upgraded from ${FROM} to ${TO} in waves: one canary edge cluster, the other edge sites, the data center, then the cloud. Inside each cluster a new node joins before an old one drains and leaves.${run === 'fail' ? ' Here the canary’s new node fails its health check, so the rollout stops and the canary stays on the old version.' : ''}`}>
-      <defs>
-        <marker id="nkp-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0 L10 5 L0 10 z" class="nkp-mk" />
-        </marker>
-      </defs>
       <rect class="ink-fill" x={0} y={0} width={W} height={BAR_H} />
-      <text class="d-title" x={W / 2} y={29} text-anchor="middle" style={{ fill: '#fff', fontWeight: 600 }}>
+      <text class="d-title" x={W / 2} y={29} text-anchor="middle" style={{ fill: 'var(--ink-text)', fontWeight: 600 }}>
         NKP fleet management · Kubernetes {FROM} → {TO}, one wave at a time
       </text>
       {GROUPS.map((g, w) => {
@@ -164,13 +153,13 @@ function FleetDiagram({ run, plan, states, t }: { run: Run; plan: Plan; states: 
         const tone = doneW ? 'ok' : active ? 'flow' : halted && plan.haltAt !== null && t >= plan.haltAt ? 'off' : 'neutral';
         return (
           <g key={w}>
-            <line x1={cx} y1={BAR_H} x2={cx} y2={HEAD_Y - 18} class={active ? 'flow-stroke' : 'line'} stroke-width={active ? 2 : 1.25} stroke-dasharray={active ? '4 3' : undefined} />
-            {active && <circle cx={cx} cy={BAR_H + (HEAD_Y - 18 - BAR_H) * cyc} r={4} class="flow-fill" />}
+            <line x1={cx} y1={BAR_H} x2={cx} y2={HEAD_Y - 18} class="wire" />
+            {active && <Stream path={[[cx, BAR_H], [cx, HEAD_Y - 18]]} t={t / (RATE[run] * 1.8)} w={6} n={1} />}
             <text x={cx} y={HEAD_Y} text-anchor="middle" class={`nkp-head ${tone}`}>
               {doneW ? '✓ ' : ''}
               {w + 1} · {WAVE_LABEL[w]}
             </text>
-            {w < GROUPS.length - 1 && <line x1={colX(w) + COL_W + 4} y1={HEAD_Y - 5} x2={colX(w + 1) - 6} y2={HEAD_Y - 5} class="nkp-arrow" marker-end="url(#nkp-ar)" />}
+            {w < GROUPS.length - 1 && <line x1={colX(w) + COL_W + 4} y1={HEAD_Y - 5} x2={colX(w + 1) - 6} y2={HEAD_Y - 5} class="wire" />}
             {g.map((c, i) => (
               <ClusterBox key={c.id} c={c} s={states.get(c.id)!} x={colX(w)} y={BOX_Y + i * (BOX_H + BOX_GAP)} />
             ))}

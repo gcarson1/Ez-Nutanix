@@ -5,7 +5,8 @@ import type { ComponentChildren } from 'preact';
 import { useEnum } from '../../../state/route';
 import { NodeFrame } from '../../components/parts';
 import { Choice, pathLength, prog } from '../../components/show';
-import { Box, Cross, Gpu, Story, W, along, fly, pts, type Pt, type StoryStep } from './kit';
+import { Fly } from '../../components/trail';
+import { Box, Gpu, Story, W, along, pts, type Pt, type StoryStep } from './kit';
 
 // ── Fine-tuning with LoRA ────────────────────────────────────────────────────────────────────────
 const FT_AT = [0, 5, 11, 16.5, 22];
@@ -64,7 +65,6 @@ function TuneScene({ top }: { top: ComponentChildren }) {
         {
           color: 'var(--ink-line)',
           label: 'Base model, unchanged',
-          dashed: true,
         },
       ]}
       kpis={(t) => {
@@ -90,32 +90,32 @@ function TuneScene({ top }: { top: ComponentChildren }) {
         const p = ftProgress(t);
         const paused = t >= FT_AT[2] && t < FT.resume[0];
         const loaded = t >= 2;
-        const data = fly(t, 0.6, 1.6, [
+        const data = <Fly t={t} a={0.6} b={1.6} path={[
           [206, 62],
           [228, 62],
           [228, 81],
           [270, 81],
-        ]);
-        const base = fly(t, 1.0, 2.0, [
+        ]} tone="flow" />;
+        const base = <Fly t={t} a={1.0} b={2.0} path={[
           [206, 150],
           [228, 150],
           [228, 81],
           [270, 81],
-        ]);
-        const saved = fly(t, FT.save[0], FT.save[1], [
+        ]} tone="ink" />;
+        const saved = <Fly t={t} a={FT.save[0]} b={FT.save[1]} path={[
           [640, 81],
           [670, 81],
           [670, 62],
           [700, 62],
-        ]);
-        const imported = fly(t, FT.imp[0], FT.imp[1], [
+        ]} tone="ink" />;
+        const imported = <Fly t={t} a={FT.imp[0]} b={FT.imp[1]} path={[
           [822, 92],
           [822, 164],
-        ]);
-        const served = fly(t, FT.serve[0], FT.serve[1], [
+        ]} tone="ink" />;
+        const served = <Fly t={t} a={FT.serve[0]} b={FT.serve[1]} path={[
           [822, 248],
           [822, 276],
-        ]);
+        ]} tone="ink" />;
         const curve: Pt[] = Array.from({ length: 41 }, (_, i) => (i / 40) * p).map((q) => [CHART.x + 8 + q * (CHART.w - 16), CHART.y + 8 + (1 - lossAt(q)) * (CHART.h - 16)]);
         const status = !loaded ? 'no job yet' : p === 0 ? 'fine-tuning job · ready' : paused ? 'fine-tuning job · paused' : p < 1 ? 'fine-tuning job · running' : 'fine-tuning job · done';
         return (
@@ -129,6 +129,10 @@ function TuneScene({ top }: { top: ComponentChildren }) {
             <Box x={16} y={120} w={190} h={60} t="Base model" s="under 8B parameters" />
             <polyline points="206,62 228,62 228,81 250,81" class="ai-wire" />
             <polyline points="206,150 228,150 228,81" class="ai-wire" />
+            <polyline points="640,81 670,81 670,62 700,62" class="ai-wire" />
+            <line class="ai-wire" x1={822} x2={822} y1={92} y2={120} />
+            <line class="ai-wire" x1={822} x2={822} y1={248} y2={276} />
+            {[base, data, saved, imported, served]}
             <NodeFrame x={250} y={24} w={390} h={224} title="gpu-node-1" status={status} tone={paused ? 'warn' : undefined}>
               <g>
                 <g style={{ opacity: loaded ? 1 : 0.35 }}>
@@ -136,7 +140,7 @@ function TuneScene({ top }: { top: ComponentChildren }) {
                   <text class="d-label" x={282} y={77} style={{ fontWeight: 600 }}>
                     Base model
                   </text>
-                  <text class="d-fine muted" x={282} y={95}>
+                  <text class="d-fine" x={282} y={95}>
                     not changed by training
                   </text>
                   <rect class="ai-bar" x={516} y={56} width={104} height={30} rx={4} />
@@ -161,9 +165,7 @@ function TuneScene({ top }: { top: ComponentChildren }) {
                 {p > 0 && <circle cx={curve[40][0]} cy={curve[40][1]} r={3.5} class="ink-fill" />}
               </g>
             </NodeFrame>
-            <polyline points="640,81 670,81 670,62 700,62" class="ai-wire" />
             <Box x={700} y={32} w={244} h={60} t="NFS storage" state={t >= FT.save[1] ? '✓ tuned model saved here' : 'for the tuned model'} tone={t >= FT.save[1] ? 'ok' : undefined} />
-            <line class="ai-wire" x1={822} x2={822} y1={92} y2={120} />
             <rect class="ai-box" x={700} y={120} width={244} height={128} rx={6} />
             <text class="d-label" x={712} y={140} style={{ fontWeight: 600 }}>
               Models in NAI
@@ -205,9 +207,7 @@ function TuneScene({ top }: { top: ComponentChildren }) {
                 ))}
               </g>
             )}
-            <line class="ai-wire" x1={822} x2={822} y1={248} y2={276} />
             <Box x={700} y={276} w={244} h={60} t="Inference endpoint" state={t >= FT.serve[1] ? '✓ serving the tuned model' : 'not created yet'} tone={t >= FT.serve[1] ? 'ok' : undefined} dim={t < FT.serve[1]} />
-            {[data, base, saved, imported, served].map((q, i) => q && <rect key={i} class="ai-model" x={q[0] - 9} y={q[1] - 9} width={18} height={18} rx={3} />)}
           </svg>
         );
       }}
@@ -363,6 +363,9 @@ function RolesScene({ top }: { top: ComponentChildren }) {
                 />
               ),
             )}
+            {ASK_PATHS.map(({ a, p, dur }, k) => (
+              <Fly key={k} t={t} a={a.at} b={a.at + dur} end={a.deny ? undefined : ASK_PATHS[k + 1]?.a.at} path={p} tone={a.deny ? 'bad' : 'flow'} refused={!!a.deny} />
+            ))}
             <rect class="ai-ep" x={NAI.x} y={NAI.y} width={NAI.w} height={NAI.h} rx={8} />
             <text class="ai-site-t" x={NAI.x + 14} y={NAI.y + 22}>
               Nutanix Enterprise AI
@@ -396,7 +399,6 @@ function RolesScene({ top }: { top: ComponentChildren }) {
             ))}
             {refusal && (
               <g>
-                <Cross x={NAI.x - 10} y={GATE_Y} />
                 <text class="d-sub bad-fill" x={NAI.x + 14} y={312} style={{ fontWeight: 600 }}>
                   {refusal.a.deny}
                 </text>
@@ -430,11 +432,6 @@ function RolesScene({ top }: { top: ComponentChildren }) {
                 </text>
               </g>
             )}
-            {ASK_PATHS.map(({ a, p, dur }, k) => {
-              if (t < a.at || t > a.at + dur) return null;
-              const [x, y] = along(p, (t - a.at) / dur);
-              return <circle key={k} cx={x} cy={y} r={6} class="ai-req" />;
-            })}
           </svg>
         );
       }}
@@ -543,11 +540,6 @@ function GroundScene({ top }: { top: ComponentChildren }) {
         const general = t >= 3.4 && t < RG_AT[1];
         const grounded = t >= RG.shown;
         const found = t >= RG.ask2 + 0.6;
-        // the first question (general) and the second (grounded): out to the model and back
-        const q1 = fly(t, RG.ask1, RG.ask1 + 0.6, Q_IN) ?? fly(t, RG.ask1 + 0.6, RG.ask1 + 1.2, TO_MODEL);
-        const a1 = fly(t, 2.4, 3.0, TO_MODEL.slice().reverse() as Pt[]) ?? fly(t, 3.0, 3.4, TO_CARD);
-        const q2 = fly(t, RG.ask2, RG.ask2 + 0.6, Q_IN) ?? fly(t, RG.send, RG.send + 0.7, TO_MODEL);
-        const a2 = fly(t, RG.back, RG.back + 0.7, TO_MODEL.slice().reverse() as Pt[]) ?? fly(t, RG.back + 0.7, RG.shown, TO_CARD);
         const work = Math.max(prog(t, 1.7, 2.4) < 1 ? prog(t, 1.7, 2.4) : 0, prog(t, RG.send + 0.7, RG.back) < 1 ? prog(t, RG.send + 0.7, RG.back) : 0);
         return (
           <svg
@@ -558,7 +550,27 @@ function GroundScene({ top }: { top: ComponentChildren }) {
           >
             <Box x={16} y={28} w={220} h={72} t="You, in the Agent app" s="“How long is parental" s2="leave here?”" />
             <polyline points={pts(Q_IN)} class="ai-wire" />
-            <text class="muted ai-cap" x={16} y={132}>
+            <polyline points={pts(TO_MODEL)} class="ai-wire" />
+            <line class="ai-wire" x1={425} x2={425} y1={220} y2={244} />
+            {/* the first question (general) and the second (grounded): out to the model and back, the second with the passage it found */}
+            <Fly t={t} a={RG.ask1} b={RG.ask1 + 0.6} end={2.4} path={Q_IN} />
+            <Fly t={t} a={RG.ask1 + 0.6} b={RG.ask1 + 1.2} end={2.4} path={TO_MODEL} />
+            <Fly t={t} a={2.4} b={3} path={TO_MODEL.slice().reverse()} tone="ok" />
+            <Fly t={t} a={3} b={3.4} path={TO_CARD} tone="ok" />
+            <Fly t={t} a={RG.ask2} b={RG.ask2 + 0.6} path={Q_IN} />
+            <Fly t={t} a={RG.send} b={RG.send + 0.7} end={RG.back} path={TO_MODEL} label="+ passage" />
+            <Fly t={t} a={RG.back} b={RG.back + 0.7} path={TO_MODEL.slice().reverse()} tone="ok" />
+            <Fly t={t} a={RG.back + 0.7} b={RG.shown} path={TO_CARD} tone="ok" />
+            {DOCS.map((d, i) => (
+              <Fly key={d} t={t} a={RG.up[i]} b={RG.up[i] + 1} path={[
+                [docX(i) + 30, 180],
+                [docX(i) + 30, 118],
+                [268, 118],
+                [268, 121],
+                [slotDoc(i)[0] + 20, 121],
+              ]} tone="ink" />
+            ))}
+            <text class="muted ai-cap halo" x={16} y={132}>
               Your documents
             </text>
             {DOCS.map((d, i) => (
@@ -588,7 +600,6 @@ function GroundScene({ top }: { top: ComponentChildren }) {
             <text class={`d-fine${grounded ? '' : ' muted'}`} x={332} y={196} style={{ fontWeight: grounded ? 600 : 400 }}>
               Adds citations to the answer
             </text>
-            <polyline points={pts(TO_MODEL)} class="ai-wire" />
             <NodeFrame x={620} y={20} w={324} h={112} title="gpu-node-1" status="model endpoint">
               <g>
                 <Gpu x={632} y={50} w={300} name="GPU" cap={80} parts={[{ at: 0, gb: 60, label: 'Model' }]} work={work} bar={28} />
@@ -597,7 +608,6 @@ function GroundScene({ top }: { top: ComponentChildren }) {
             <text class="d-fine muted" x={620} y={152}>
               {phase >= 2 && t >= RG.send + 0.7 ? 'Reads the question and the passage together' : 'Knows only what it was trained on'}
             </text>
-            <line class="ai-wire" x1={425} x2={425} y1={220} y2={244} />
             <rect class={`ai-box${general ? ' warn' : ''}`} x={300} y={244} width={644} height={104} rx={6} />
             <text class="d-label" x={316} y={266} style={{ fontWeight: 600 }}>
               Answer
@@ -642,25 +652,6 @@ function GroundScene({ top }: { top: ComponentChildren }) {
                 {phase === 1 ? 'Ask again once the documents are uploaded' : 'Waiting for the model'}
               </text>
             )}
-            {DOCS.map((d, i) => {
-              const p = fly(t, RG.up[i], RG.up[i] + 1, [
-                [docX(i) + 30, 180],
-                [docX(i) + 30, 118],
-                [268, 118],
-                [268, 121],
-                [slotDoc(i)[0] + 20, 121],
-              ]);
-              return p && <rect key={d} class="ai-doc fly" x={p[0] - 10} y={p[1] - 13} width={20} height={26} rx={2} />;
-            })}
-            {q1 && <circle cx={q1[0]} cy={q1[1]} r={6} class="ai-req" />}
-            {a1 && <circle cx={a1[0]} cy={a1[1]} r={6} class="ai-ans" />}
-            {q2 && (
-              <g>
-                {t >= RG.send && <rect class="ai-model" x={q2[0] - 20} y={q2[1] - 6} width={12} height={12} rx={2} />}
-                <circle cx={q2[0]} cy={q2[1]} r={6} class="ai-req" />
-              </g>
-            )}
-            {a2 && <circle cx={a2[0]} cy={a2[1]} r={6} class="ai-ans" />}
           </svg>
         );
       }}

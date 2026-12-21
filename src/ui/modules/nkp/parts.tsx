@@ -1,30 +1,35 @@
 // Shared drawing parts for the Kubernetes Platform detail tabs (lifecycle.tsx, fleet.tsx, services.tsx):
 // a cluster's worker node with its pods, its control plane, and a row inside a box that lights up
 // when that capability is at work. The scene frame itself is the one Enterprise AI uses (../ai/kit).
-import '../ai/style.css';
+import { Snap } from '../../components/trail';
 
 export type WorkerState = 'ok' | 'new' | 'bad' | 'leaving';
 export const WK = { w: 150, h: 96, slots: 4 };
 
-/** A worker node: its name, a status in words, and up to four pods. `lost` pods are drawn crossed out. */
-export function Worker({ x, y, name, state = 'ok', status, pods, lost = 0, opacity = 1 }: { x: number; y: number; name: string; state?: WorkerState; status?: string; pods: number; lost?: number; opacity?: number }) {
+/** A worker node: its name, a status in words, and up to four pods. `lost` pods are drawn in red. A `bad` worker is cracked in two, `age` seconds after it failed. */
+export function Worker({ x, y, name, state = 'ok', status, pods, lost = 0, opacity = 1, age }: { x: number; y: number; name: string; state?: WorkerState; status?: string; pods: number; lost?: number; opacity?: number; age?: number }) {
   const tone = state === 'bad' ? 'bad' : state === 'new' ? 'flow' : undefined;
+  const box = { whole: true, x, y, w: WK.w, h: WK.h, age: state === 'bad' ? age : 0 };
   return (
     <g style={{ opacity }}>
-      <rect class={`nk-wk ${state}`} x={x} y={y} width={WK.w} height={WK.h} rx={5} />
+      <Snap {...box}>
+        <rect class={`nk-wk ${state}`} x={x} y={y} width={WK.w} height={WK.h} rx={5} />
+      </Snap>
       <text class="d-sub" x={x + 10} y={y + 18} style={{ fontWeight: 600 }}>
         {name}
       </text>
       <text class={`d-fine ${tone ? `${tone}-fill` : 'muted'}`} x={x + WK.w - 10} y={y + 18} text-anchor="end" style={{ fontWeight: tone ? 600 : 400 }}>
         {status ?? (state === 'bad' ? '✕ down' : state === 'new' ? 'starting' : state === 'leaving' ? 'being removed' : 'ready')}
       </text>
-      {Array.from({ length: WK.slots }, (_, i) => {
+      <Snap {...box}>
+       {Array.from({ length: WK.slots }, (_, i) => {
         const cx = x + 24 + i * 34;
         const cy = y + 50;
         if (i < pods) return <circle key={i} cx={cx} cy={cy} r={9} class="nk-pod" />;
-        if (i < pods + lost) return <path key={i} d={`M${cx - 6} ${cy - 6} l12 12 m0 -12 l-12 12`} class="gw-x" />;
-        return <circle key={i} cx={cx} cy={cy} r={9} class="nk-slot" />;
-      })}
+        if (i < pods + lost) return <circle key={i} cx={cx} cy={cy} r={9} class="nk-pod lost" />;
+        return <circle key={i} cx={cx} cy={cy} r={9} class="nk-slot pod" />;
+       })}
+      </Snap>
       <text class="d-fine muted" x={x + 10} y={y + 84}>
         {lost ? `${lost} pods lost` : `${pods} of ${WK.slots} pods`}
       </text>

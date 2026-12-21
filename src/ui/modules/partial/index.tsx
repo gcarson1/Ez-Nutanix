@@ -5,7 +5,6 @@ import { Tabs } from '../../components/show';
 import { useEnum } from '../../../state/route';
 import EsxiOnNutanix from './esxi';
 import ExtStorage from './ext';
-import './style.css';
 
 type TabId = 'ext' | 'esxi';
 

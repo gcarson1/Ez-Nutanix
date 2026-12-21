@@ -3,9 +3,11 @@
 // capacity threshold are met, Smart Tiering moves cold data to Nutanix Objects (or another S3
 // target) on its own, leaving a stub so a user can still read the file inline.
 // Claims: docs/facts.md section 18 (OWN-9).
+import { Camera, Caption, ride, type Box, type Shot } from '../../components/camera';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Kpis, Show, ease, phaseAt, prog } from '../../components/show';
+import { Capsule, Fly, type Pt } from '../../components/trail';
 
 type Heat = 'hot' | 'warm' | 'cold';
 
@@ -25,16 +27,16 @@ const USED1 = 46;
 const THRESHOLD = 75;
 const READ_FILE = COLD[3];
 
-const P = [0, 5, 9, 14, 18];
-const END = 22;
-const LINES: { tone: Tone | 'ink'; k: string; text: string }[] = [
+export const P = [0, 5, 9, 14, 18];
+export const END = 22;
+export const LINES: { tone: Tone | 'ink'; k: string; text: string }[] = [
   { tone: 'ink', k: 'Access patterns', text: 'Data Lens tracks every read and write on the share. A few files are touched all the time, some now and then, and many have not been opened in months.' },
   { tone: 'flow', k: 'Files sorted by access frequency', text: 'From those access patterns Data Lens ages every file by its last read or write and sorts it hot, warm or cold. You set what each heat level means; the data age explorer shows it share by share.' },
   { tone: 'flow', k: 'Cold data tiers automatically', text: `The file server is ${USED0}% full, over its ${THRESHOLD}% capacity threshold, so the tiering policy runs in its time window: data in cold files moves to Nutanix Objects. Each file’s metadata and a stub stay in the share.` },
   { tone: 'ok', k: 'A tiered file is still there', text: 'A user opens a file that was tiered. The stub reads the data inline from Objects, at the same path, with nothing to restore; files can also be recalled automatically.' },
   { tone: 'ok', k: 'Fast storage for hot data', text: `Primary capacity drops from ${USED0}% to ${USED1}%, keeping the file server’s space for the hot and warm data people use, and Data Lens shows the cost saved by tiering.` },
 ];
-const STEPS = paced(P, LINES.map((l) => [l.k, l.text]));
+export const STEPS = paced(P, LINES.map((l) => [l.k, l.text]));
 
 const W = 960;
 const H = 320;
@@ -50,22 +52,17 @@ const TGT = { x: 812, y: 92, w: 148, h: 124 };
 const LANE = 300;
 const tierAt = (k: number) => P[2] + 0.8 + k * 0.13;
 
-type Pt = [number, number];
-function along(pts: Pt[], f: number): Pt {
-  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  let d = Math.max(0, Math.min(1, f)) * seg.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const r = seg[i] ? d / seg[i] : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r];
-    }
-    d -= seg[i];
-  }
-  return pts[pts.length - 1];
-}
 const toTarget = (i: number): Pt[] => {
   const c = cellXY(i);
-  return [[c.x + CW / 2, c.y + CH], [c.x + CW / 2, LANE], [TGT.x + TGT.w / 2, LANE], [TGT.x + TGT.w / 2, TGT.y + TGT.h]];
+  // out through the gap beside the file, so no other file is covered
+  return [[c.x, c.y + CH / 2], [c.x - CG / 2, c.y + CH / 2], [c.x - CG / 2, LANE], [TGT.x + TGT.w / 2, LANE], [TGT.x + TGT.w / 2, TGT.y + TGT.h]];
+};
+
+/** From the users to a file, through the gap above its row. */
+const toFile = (i: number): Pt[] => {
+  const c = cellXY(i);
+  const y = USERS.y + USERS.h / 2;
+  return [[USERS.x + USERS.w, y], [SHARE.x + 11, y], [SHARE.x + 11, c.y - CG / 2], [c.x + CW / 2, c.y - CG / 2], [c.x + CW / 2, c.y + 2]];
 };
 
 /** How far the moved cold files are, and the capacity used, at time t. */
@@ -75,13 +72,34 @@ function stateAt(t: number) {
   return { tiered, used };
 }
 
+const SHARE_BOX: Box = { x: SHARE.x - 6, y: SHARE.y - 6, w: SHARE.w + 12, h: SHARE.h + 12 };
+const CAPACITY: Box = { x: SHARE.x - 6, y: SHARE.y - 6, w: SHARE.w + 12, h: 62 };
+
+/** The camera looks at the share, then Data Lens, the capacity bar, and goes with a read of a tiered file. */
+export const SHOTS: Shot[] = [
+  { at: 0 },
+  { at: 1.2, box: { x: 0, y: SHARE.y - 6, w: SHARE.x + SHARE.w + 8, h: SHARE.h + 12 }, say: 'Data Lens tracks every read and write on the share.' },
+  { at: 3.2, box: SHARE_BOX, say: 'A few files are touched all the time, some now and then, and many have not been opened in months.' },
+  { at: 6, box: { x: SHARE.x - 6, y: DL.y - 6, w: DL.x + DL.w - SHARE.x + 12, h: DL.h + 12 }, say: 'From those access patterns Data Lens ages every file by its last read or write and sorts it hot, warm or cold.' },
+  { at: 9.3, box: CAPACITY, say: `The file server is ${USED0}% full, over its ${THRESHOLD}% capacity threshold,` },
+  { at: 10.6, say: 'data in cold files moves to Nutanix Objects.' },
+  // the read: from Objects back to the file, then on to the user
+  { at: P[3] + 0.6, box: (t) => ride(toTarget(READ_FILE).reverse(), prog(t, P[3] + 0.5, P[3] + 2), 440, 147), clear: true, say: 'The stub reads the data inline from Objects, at the same path,' },
+  { at: P[3] + 2.2, box: (t) => ride(toFile(READ_FILE).reverse(), prog(t, P[3] + 2, P[3] + 3), 440, 147), clear: true, say: 'The stub reads the data inline from Objects, at the same path,' },
+  { at: P[3] + 3.6 },
+  { at: 18.6, box: CAPACITY, say: `Primary capacity drops from ${USED0}% to ${USED1}%,` },
+  { at: 20.4 },
+];
+
 function TierDiagram({ t }: { t: number }) {
   const ph = phaseAt(P, t);
   const colored = ease(prog(t, P[1] + 0.3, P[1] + 1.6));
   const { used } = stateAt(t);
+  const sorting = ph === 1; // the step that is about Data Lens
   const heatCls = (h: Heat) => `dt-cell ${h}`;
   return (
     <svg class="diagram dt-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`A share of ${N} files. Data Lens tracks access and ages files: ${COUNT.hot} hot, ${COUNT.warm} warm and ${COUNT.cold} cold. Over the capacity threshold, cold data tiers to Nutanix Objects with a stub left in the share, and a user still reads a tiered file inline.`}>
+     <Camera shots={SHOTS} w={W} h={H}>
       <rect x={USERS.x} y={USERS.y} width={USERS.w} height={USERS.h} rx={4} class="dl-pc" />
       <text class="d-label" x={USERS.x + 12} y={USERS.y + 24} style={{ fontWeight: 600 }}>
         Users
@@ -89,7 +107,7 @@ function TierDiagram({ t }: { t: number }) {
       <text x={USERS.x + 12} y={USERS.y + 42} class="muted d-sub">
         SMB and NFS clients
       </text>
-      <line x1={USERS.x + USERS.w} x2={SHARE.x} y1={USERS.y + USERS.h / 2} y2={USERS.y + USERS.h / 2} class="dl-link" />
+      <line x1={USERS.x + USERS.w} x2={SHARE.x} y1={USERS.y + USERS.h / 2} y2={USERS.y + USERS.h / 2} class="wire" />
 
       {/* the share and its capacity */}
       <rect x={SHARE.x} y={SHARE.y} width={SHARE.w} height={SHARE.h} rx={4} class="dl-srv" />
@@ -117,7 +135,7 @@ function TierDiagram({ t }: { t: number }) {
         const hit = rate > 0 && ph < 2 && ((t * rate + i * 0.37) % 1) < 0.18;
         const read = i === READ_FILE && ph === 3;
         return (
-          <g key={i}>
+          <g key={i} class={hit || read ? 'lit' : undefined}>
             <rect x={c.x} y={c.y} width={CW} height={CH} rx={3} class={`${colored > 0.5 ? heatCls(h) : 'dt-cell'}${stub ? ' stub' : ''}${hit || read ? ' hit' : ''}`} />
             {(stub || colored > 0.5) && (
               <text x={c.x + CW / 2} y={c.y + 17} text-anchor="middle" class={`d-fine${stub ? ' muted' : ''}`}>
@@ -129,7 +147,8 @@ function TierDiagram({ t }: { t: number }) {
       })}
 
       {/* Data Lens: the data age explorer and the tiering policy */}
-      <rect x={DL.x} y={DL.y} width={DL.w} height={DL.h} rx={4} class={`dl-srv${ph >= 1 ? ' dt-on' : ''}`} />
+      <g class={sorting ? 'lit' : undefined}>
+      <rect x={DL.x} y={DL.y} width={DL.w} height={DL.h} rx={4} class={`dl-srv${sorting ? ' dt-on' : ''}`} />
       <text class="d-title" x={DL.x + 12} y={DL.y + 22} style={{ fontWeight: 600 }}>
         Data Lens
       </text>
@@ -137,7 +156,7 @@ function TierDiagram({ t }: { t: number }) {
         {ph === 0 ? 'watching reads and writes' : 'example thresholds you set'}
       </text>
       {(['hot', 'warm', 'cold'] as Heat[]).map((h, r) => (
-        <g key={h} style={{ opacity: colored }}>
+        <g key={h} class={sorting ? 'lit' : undefined} style={{ opacity: colored }}>
           <rect x={DL.x + 12} y={DL.y + 56 + r * 44} width={((DL.w - 24) * COUNT[h]) / N} height={14} class={`dt-bar ${h}`} />
           <text class="d-sub" x={DL.x + 12} y={DL.y + 84 + r * 44} style={{ fontWeight: 600 }}>
             {h[0].toUpperCase() + h.slice(1)} · {COUNT[h]} files
@@ -153,9 +172,11 @@ function TierDiagram({ t }: { t: number }) {
       <text x={DL.x + 12} y={DL.y + DL.h - 14} class="muted d-fine">
         {ph >= 4 ? 'cost saved: shown here' : 'runs in its time window'}
       </text>
+      </g>
 
       {/* the tiering target */}
-      <rect x={TGT.x} y={TGT.y} width={TGT.w} height={TGT.h} rx={4} class={`dl-snap${ph >= 2 ? ' on' : ''}`} />
+      <g class={ph === 2 ? 'lit' : undefined}>
+      <rect x={TGT.x} y={TGT.y} width={TGT.w} height={TGT.h} rx={4} class={`dl-snap${ph === 2 ? ' on' : ''}`} />
       <text class="d-label" x={TGT.x + 12} y={TGT.y + 24} style={{ fontWeight: 600 }}>
         Nutanix Objects
       </text>
@@ -168,36 +189,27 @@ function TierDiagram({ t }: { t: number }) {
       <text x={TGT.x + 12} y={TGT.y + 92} class="mono d-sub" style={{ fontWeight: 600 }}>
         {stateAt(t).tiered} files tiered
       </text>
-      <polyline points={`${cx0 - 6},${LANE} ${TGT.x + TGT.w / 2},${LANE} ${TGT.x + TGT.w / 2},${TGT.y + TGT.h}`} class="dl-link" fill="none" stroke-dasharray="4 4" />
+      </g>
+      <polyline points={`${cx0 - 6},${LANE} ${TGT.x + TGT.w / 2},${LANE} ${TGT.x + TGT.w / 2},${TGT.y + TGT.h}`} class="wire" />
 
-      {/* access: dots from users to hot files while Data Lens watches */}
+      {/* access: one capsule per read or write of a hot file while Data Lens watches */}
       {ph < 2 &&
         HEAT.map((h, i) => {
           if (h !== 'hot') return null;
           const f = (t * RATE.hot + i * 0.37) % 1;
           if (f > 0.5) return null;
-          const c = cellXY(i);
-          const [x, y] = along([[USERS.x + USERS.w, USERS.y + USERS.h / 2], [SHARE.x + 6, USERS.y + USERS.h / 2], [c.x + CW / 2, c.y + CH / 2]], f / 0.5);
-          return <circle key={i} cx={x} cy={y} r={4} class="dl-dot ev" />;
+          return <Capsule key={i} path={toFile(i)} f={f / 0.5} w={5} />;
         })}
       {/* cold data on its way to the target */}
       {COLD.map((i, k) => {
         const f = prog(t, tierAt(k), tierAt(k) + 0.9);
         if (f <= 0 || f >= 1) return null;
-        const [x, y] = along(toTarget(i), ease(f));
-        return <rect key={i} x={x - 5} y={y - 5} width={10} height={10} rx={2} class="dt-move" />;
+        return <Capsule key={i} path={toTarget(i)} f={ease(f)} tone="ink" w={6} />;
       })}
       {/* an inline read of a tiered file: from the target, through the stub, to the user */}
-      {ph === 3 &&
-        (() => {
-          const f = prog(t, P[3] + 0.5, P[3] + 3);
-          if (f <= 0 || f >= 1) return null;
-          const c = cellXY(READ_FILE);
-          const back = [...toTarget(READ_FILE)].reverse();
-          const pts: Pt[] = [...back, [c.x, c.y + CH / 2], [SHARE.x + 6, USERS.y + USERS.h / 2], [USERS.x + USERS.w, USERS.y + USERS.h / 2]];
-          const [x, y] = along(pts, ease(f));
-          return <circle cx={x} cy={y} r={5} class="dl-dot ok" />;
-        })()}
+      <Fly t={t} a={P[3] + 0.5} b={P[3] + 2} path={toTarget(READ_FILE).reverse()} tone="ok" w={6} />
+      <Fly t={t} a={P[3] + 2} b={P[3] + 3} path={toFile(READ_FILE).reverse()} tone="ok" w={6} />
+     </Camera>
     </svg>
   );
 }
@@ -213,7 +225,7 @@ export function Tiering() {
       foot={
         <>
           <Follow tone={line.tone} k={line.k}>
-            <p>{line.text}</p>
+            <Caption text={line.text} shots={SHOTS} t={t} />
           </Follow>
           <Kpis
             items={[
@@ -233,7 +245,7 @@ export function Tiering() {
           { color: 'var(--flow)', label: 'Hot: used all the time' },
           { color: 'var(--warn)', label: 'Warm' },
           { color: 'var(--s2)', label: 'Cold: not opened in months' },
-          { color: 'var(--line-2)', dashed: true, label: 'Stub left after tiering' },
+          { color: 'var(--line-2)', label: 'Stub left after tiering' },
         ]}
       />
       <PlayBar

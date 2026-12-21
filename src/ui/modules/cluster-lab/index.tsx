@@ -2,14 +2,15 @@
 // the picture. Each story plays on a loop, slowing down in steps with more to read, with pause
 // and scrub; the steps, caption and why-it-matters sit in the right-hand column.
 import { useMemo } from 'preact/hooks';
-import './style.css';
 import { useEnum } from '../../../state/route';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, PlayBar } from '../../components/controls';
+import { Caption } from '../../components/camera';
 import { Choice, Show } from '../../components/show';
 import { Icon } from '../../components/Icon';
 import { LabDiagram, LabLegend } from './LabDiagram';
 import { DRIVES, NODES, ORDER, SCENARIOS, VMS_PER_NODE, frameAt, stepAt, type ScenarioId } from './scenarios';
+import { shotsFor } from './shots';
 
 const FINE = 'Time is compressed so each story plays in seconds. In a real cluster, HA restarts VMs as soon as the host is declared failed, if there is free memory; how long each VM then takes is its guest OS booting. Re-creating copies takes longer, depending on how much data there is. Each block stands for a slice of the data of the VM whose number it shows.';
 const CVM_FINE = ' The mechanism depends on the hypervisor: this lab is AHV, which uses iSCSI redirection. ESXi and Hyper-V do the same job with CVM autopathing.';
@@ -21,6 +22,7 @@ export default function ClusterLab() {
   useRestartOn(clock, [sc]);
   const frame = useMemo(() => frameAt(sc, clock.t), [sc, clock.t]);
   const step = stepAt(def, clock.t);
+  const shots = useMemo(() => shotsFor(sc), [sc]);
 
   return (
     <Show
@@ -43,7 +45,7 @@ export default function ClusterLab() {
       }
       foot={
         <Follow tone="ink" k={def.steps[step].label}>
-          <p>{def.steps[step].text}</p>
+          <Caption text={def.steps[step].text} shots={shots} t={clock.t} />
         </Follow>
       }
       side={
@@ -62,7 +64,7 @@ export default function ClusterLab() {
       }
     >
       <div class="diagram-scroll">
-        <LabDiagram frame={frame} label={`Four-node cluster. ${def.title}: ${def.lede}`} />
+        <LabDiagram frame={frame} shots={shots} label={`Four-node cluster. ${def.title}: ${def.lede}`} />
       </div>
       <LabLegend items={def.legend} />
       <PlayBar

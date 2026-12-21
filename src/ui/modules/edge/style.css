@@ -17,10 +17,7 @@
 .edge-dia .edge-s { font-size: 13px; }
 .edge-dia .edge-xs { font-size: 12px; }
 .edge-dia .edge-mode { font-weight: 600; }
-.edge-dia .edge-link { stroke: var(--s2); }
-.edge-dia .edge-wit { stroke: var(--ink-fg); }
-.edge-dia .edge-beat { fill: var(--ok); }
-.edge-dia .edge-heal { stroke: var(--flow); stroke-width: 1.25; stroke-dasharray: 3 4; opacity: 0.6; }
+.edge-dia .vm.hl { fill: var(--ink); stroke: none; }
 .edge-dia text.ok-fill { fill: var(--ok); }
 .edge-dia text.warn-fill { fill: var(--warn); }
 .edge-dia text.bad-fill { fill: var(--bad); }

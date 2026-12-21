@@ -46,6 +46,32 @@ export function gifName(...parts: (string | null | undefined)[]): string {
 }
 
 /**
+ * Pixels as palette indexes, at most `max` colors. The most common colors are kept exactly: rounding
+ * them frame by frame would leave a flat fill in several shades where a zoom uncovered it bit by bit.
+ */
+function indexed(px: Uint32Array, max: number): { index: Uint8Array; palette: Palette } {
+  const count = new Map<number, number>();
+  for (const c of px) count.set(c, (count.get(c) ?? 0) + 1);
+  const exact = [...count].sort((a, b) => b[1] - a[1]).slice(0, count.size <= max ? max : max >> 1).map(([c]) => c);
+  const at = new Map(exact.map((c, i) => [c, i]));
+  const palette: Palette = exact.map((c) => [c & 255, (c >> 8) & 255, (c >> 16) & 255]);
+  const index = new Uint8Array(px.length);
+  const rest: number[] = [];
+  px.forEach((c, i) => {
+    const k = at.get(c);
+    if (k === undefined) rest.push(i);
+    else index[i] = k;
+  });
+  if (rest.length) {
+    const bytes = new Uint8Array(Uint32Array.from(rest, (i) => px[i]).buffer);
+    const more = quantize(bytes, max - exact.length);
+    applyPalette(bytes, more).forEach((k, j) => (index[rest[j]] = exact.length + k));
+    palette.push(...more);
+  }
+  return { index, palette };
+}
+
+/**
  * GIF frames from RGBA pixels. The first frame is whole; after it, unchanged pixels are transparent
  * over the frame before (dispose 1 keeps it), and a frame with no change lengthens the one before.
  */
@@ -72,15 +98,12 @@ export function gifWriter(w: number, h: number) {
         flush();
         const part = new Uint32Array(changed.length);
         changed.forEach((p, j) => (part[j] = px[p]));
-        const bytes = new Uint8Array(part.buffer);
-        const palette = quantize(bytes, 255);
-        const idx = applyPalette(bytes, palette);
+        const { index: idx, palette } = indexed(part, 255);
         const index = new Uint8Array(px.length).fill(palette.length);
         changed.forEach((p, j) => (index[p] = idx[j]));
         held = { index, palette: [...palette, [0, 0, 0]], transparent: palette.length, ms };
       } else {
-        const palette = quantize(rgba, 256);
-        held = { index: applyPalette(rgba, palette), palette, ms };
+        held = { ...indexed(px, 256), ms };
       }
       prev = px;
     },
@@ -137,6 +160,7 @@ function pageFonts(): Promise<FontFace[]> {
       fr.readAsDataURL(blob);
     });
   const rules = [...document.styleSheets]
+    .filter((s) => s.media.mediaText !== 'not all') // the look that is off has the same fonts
     .flatMap((s) => {
       try {
         return [...s.cssRules];
@@ -190,6 +214,7 @@ interface LegendItem {
   h: number;
   gap: number;
   color: string;
+  // only the legacy look's legend has dashed swatches
   dashed: boolean;
   img?: HTMLImageElement;
 }

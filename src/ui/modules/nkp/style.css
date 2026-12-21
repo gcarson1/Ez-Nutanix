@@ -1,52 +1,48 @@
 /* Kubernetes Platform module (prefix nk-) */
-.diagram .nk-isl { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .nk-isl.loose { }
-.diagram .nk-isl.ok { stroke: var(--ok); }
-.diagram .nk-isl.down { stroke: var(--bad); fill: var(--bad-bg); }
-.diagram .nk-cl { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .nk-cl.on { stroke: var(--ink); stroke-width: 2; }
-.diagram .nk-node { fill: var(--bg-3); stroke: var(--line-2); }
+.diagram .nk-isl { fill: var(--card); }
+.diagram .nk-isl.ok { fill: color-mix(in srgb, var(--ok-bg) 45%, var(--card)); }
+.diagram .nk-isl.down { fill: var(--bad-bg); stroke: none; }
+.diagram .nk-cl { fill: var(--card); }
+.diagram .nk-cl.in { fill: var(--part); }
+.diagram .nk-node { fill: var(--part); }
 .diagram .nk-node.new { fill: var(--ink); stroke: var(--ink); }
-.diagram .nk-pod { fill: var(--flow); stroke: var(--bg); stroke-width: 1.25; }
+.diagram .nk-pod { fill: var(--flow); }
 .diagram .nk-warn { fill: var(--warn); }
-.diagram .nk-task { fill: var(--bg-3); stroke: var(--line-2); }
-.diagram .nk-layer { fill: var(--ink-soft); stroke: var(--ink); stroke-width: 1.5; }
-.diagram .nk-band { fill: var(--bg); stroke: var(--ink-line); }
+.diagram .nk-task { fill: var(--part); }
+.diagram .nk-layer { fill: var(--zone); }
+.diagram .nk-band { fill: var(--card); }
 .diagram .nk-band.on { fill: var(--ink); stroke: var(--ink); }
 .diagram text.nk-band-t { font-size: 12px; font-weight: 600; }
-.diagram text.nk-band-t.on { fill: #fff; }
+.diagram text.nk-band-t.on { fill: var(--ink-text); }
 .diagram text.nk-comp { fill: var(--muted); }
-.diagram text.nk-comp.on { fill: #fff; }
+.diagram text.nk-comp.on { fill: var(--ink-text); }
 .diagram .nk-tick { fill: var(--line-2); }
-.diagram .nk-link { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.diagram .nk-dot { fill: var(--ink); stroke: var(--bg); stroke-width: 1.5; }
-.diagram .nk-dot.req { fill: var(--flow); }
-.diagram .nk-chip { fill: var(--bg); stroke: var(--line-2); }
-.diagram .nk-chip.ok { stroke: var(--ok); fill: var(--ok-bg, var(--bg)); }
-.diagram .nk-card { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .nk-ns { fill: var(--flow-bg); stroke: var(--flow); stroke-width: 1.5; }
+.diagram .nk-link { stroke: var(--line-2); stroke-width: 4; }
+.diagram .nk-dot { fill: var(--ink); }
+.diagram .nk-chip { fill: var(--part); }
+.diagram .nk-chip.ok { fill: var(--ok-bg, var(--bg)); stroke: none; }
+.diagram .nk-card { fill: var(--card); }
+.diagram .nk-ns { fill: color-mix(in srgb, var(--flow) 22%, var(--card)); }
 /* Detail tabs: workers, pods and cluster cards (parts.tsx) */
-.diagram .nk-wk { fill: var(--bg); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .nk-wk.new { stroke: var(--flow); stroke-dasharray: 5 4; }
-.diagram .nk-wk.bad { fill: var(--bad-bg); stroke: var(--bad); }
-.diagram .nk-wk.leaving { stroke-dasharray: 3 4; }
-.diagram .nk-slot { fill: none; stroke: var(--line-2); stroke-dasharray: 2 3; }
+.diagram .nk-wk { fill: var(--part); }
+.diagram .nk-wk.new { fill: var(--flow-bg); }
+.diagram .nk-wk.bad { fill: var(--bad-bg); stroke: none; }
+.diagram .nk-slot { fill: var(--ground); }
+.diagram .nk-slot.pod { fill: var(--card); }
+.diagram .nk-pod.lost { fill: var(--bad); }
 .diagram .nk-pod.wait { fill: var(--warn); }
-.diagram .nk-cl.out { stroke-dasharray: 5 4; fill: none; }
-.diagram .nk-cl.ok { stroke: var(--ok); }
-.diagram .nk-cl.down { stroke: var(--bad); fill: var(--bad-bg); }
-.diagram .nk-ws { fill: none; stroke: var(--ink-line); stroke-width: 1.25; stroke-dasharray: 5 4; }
-.diagram .nk-ws.on { stroke: var(--ok); stroke-dasharray: none; stroke-width: 1.5; }
+.diagram .nk-cl.out { fill: var(--warn-bg); }
+.diagram .nk-cl.ok { fill: var(--ok-bg); }
+.diagram .nk-cl.down { fill: var(--bad-bg); stroke: none; }
+.diagram .nk-ws { fill: var(--zone); }
+.diagram .nk-ws.on { fill: var(--ok-bg); }
 .diagram .nk-spark { fill: none; stroke: var(--ink); stroke-width: 1.75; stroke-linejoin: round; }
 .diagram .nk-spark.hot { stroke: var(--warn); }
-.diagram .nk-vol { fill: var(--bg-3); stroke: var(--line-2); }
-.diagram .nk-copy { fill: var(--ink); stroke: var(--bg); stroke-width: 1.5; }
-.diagram .nk-chip.now { stroke: var(--flow); stroke-width: 1.5; }
-.diagram .nk-gap { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 6 5; }
-.diagram .nk-rogue { fill: var(--bad); stroke: var(--bg); stroke-width: 1.5; }
+.diagram .nk-vol { fill: var(--part); }
+.diagram .nk-chip.now { fill: var(--flow-bg); }
+.diagram .nk-gap { stroke: var(--warn); stroke-width: 4; stroke-linecap: round; }
 .diagram .nk-pod.db { fill: var(--ink); }
-.diagram .nk-stor { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.diagram .nk-gpu { fill: var(--bg-3); stroke: var(--line-2); }
+.diagram .nk-gpu { fill: var(--part); }
 .diagram .nk-gpu.on { fill: var(--ink); stroke: var(--ink); }
 .nk-also ul { list-style: none; padding: 0; margin: var(--sp-2) 0 0; display: grid; gap: var(--sp-2); }
 .nk-also li { margin: 0; }

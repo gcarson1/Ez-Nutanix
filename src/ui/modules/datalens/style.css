@@ -1,22 +1,14 @@
 /* Data Lens module (prefix dl-) */
-.diagram .dl-f { fill: var(--bg-3); stroke: var(--line-2); stroke-width: 0.75; }
-.diagram .dl-f.enc { fill: var(--bad); stroke: var(--bad); }
-.diagram .dl-f.rest { fill: var(--ok); stroke: var(--ok); }
-.diagram .dl-pc { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .dl-pc.bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
-.diagram .dl-pc.off { }
-.diagram .dl-srv { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.25; }
-.diagram .dl-link { stroke: var(--s2); }
-.diagram .dl-stop { fill: var(--bg); stroke: var(--ok); stroke-width: 2.5; }
-.diagram .dl-alert { fill: none; stroke: var(--line-2); stroke-dasharray: 4 4; }
-.diagram .dl-alert.on { fill: var(--warn-bg); stroke: var(--warn); stroke-dasharray: none; stroke-width: 2; }
-.diagram .dl-snap { fill: var(--bg-2); stroke: var(--line-2); }
-.diagram .dl-snap.on { stroke: var(--ok); stroke-width: 2; }
-.diagram .dl-dot { stroke: var(--bg); stroke-width: 1.5; }
-.diagram .dl-dot.norm { fill: var(--s2); }
-.diagram .dl-dot.bad { fill: var(--bad); }
-.diagram .dl-dot.ok { fill: var(--ok); }
-.diagram .dl-dot.ev { fill: var(--flow); }
+.diagram .dl-f { fill: var(--part); }
+.diagram .dl-f.enc { fill: var(--bad); }
+.diagram .dl-f.rest { fill: var(--ok); }
+.diagram .dl-pc { fill: var(--card); }
+.diagram .dl-pc.bad { fill: var(--bad-bg); stroke: none; }
+.diagram .dl-srv { fill: var(--card); }
+.diagram .dl-alert { fill: var(--part); rx: 4px; }
+.diagram .dl-alert.on { fill: var(--warn-bg); }
+.diagram .dl-snap { fill: var(--card); }
+.diagram .dl-snap.on { fill: var(--ink); }
 
 /* Unusual activity tab (prefix da-) */
 .diagram .da-row { fill: none; stroke: var(--line-2); stroke-width: 0.75; }
@@ -24,22 +16,21 @@
 .diagram .da-bar.on { fill: var(--warn); }
 .diagram .da-flag { fill: var(--warn); stroke: var(--bg); stroke-width: 1; }
 .diagram .da-band { fill: var(--flow); fill-opacity: 0.18; stroke: var(--flow); stroke-width: 1.5; }
-.diagram .da-rule { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.diagram .da-rule { stroke: var(--text); stroke-width: 1.5; }
 .diagram .da-night { fill: var(--bg-3); opacity: 0.6; }
 
 /* Data age & tiering tab (prefix dt-) */
-.diagram .dt-cell { fill: var(--bg-3); stroke: var(--line-2); stroke-width: 0.75; }
-.diagram .dt-cell.hot { fill: var(--flow-bg); stroke: var(--flow); stroke-width: 1.5; }
-.diagram .dt-cell.warm { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1.25; }
-.diagram .dt-cell.cold { fill: var(--bg-3); stroke: var(--s2); }
-.diagram .dt-cell.stub { fill: none; stroke: var(--line-2); stroke-dasharray: 3 3; }
-.diagram .dt-cell.hit { stroke: var(--flow); stroke-width: 2.5; }
+.diagram .dt-cell { fill: var(--part); }
+.diagram .dt-cell.hot { fill: color-mix(in srgb, var(--flow) 30%, var(--card)); }
+.diagram .dt-cell.warm { fill: var(--warn-bg); stroke: none; }
+.diagram .dt-cell.cold { fill: var(--s3); }
+.diagram .dt-cell.stub { fill: var(--zone); }
+.diagram .dt-cell.hit { fill: var(--ink); }
 .diagram .dt-bar.hot { fill: var(--flow); }
 .diagram .dt-bar.warm { fill: var(--warn); }
 .diagram .dt-bar.cold { fill: var(--s2); }
 .diagram .dt-limit { stroke: var(--text); stroke-width: 2; }
-.diagram .dt-move { fill: var(--s2); stroke: var(--bg); stroke-width: 1.5; }
-.diagram .dl-srv.dt-on { stroke: var(--ink); stroke-width: 2; }
+.diagram .dl-srv.dt-on { fill: var(--ink); }
 @media (max-width: 600px) {
   .diagram-scroll > .dt-svg { min-width: 50rem; }
 }

@@ -2,10 +2,13 @@
 .cld-dia .cld-t { font-size: 15px; font-weight: 650; }
 .cld-dia .cld-s { font-size: 13px; }
 .cld-dia .cld-xs { font-size: 12px; }
-.cld-dia .cld-cloud { fill: var(--bg-2); stroke: var(--line-2); }
-.cld-dia .cld-replica { fill: none; stroke: var(--flow); }
-.cld-dia .cld-gone { fill: none; stroke: var(--line-2); stroke-dasharray: 3 3; }
-.cld-dia .cld-off { fill: var(--bg-3); stroke: var(--line-2); opacity: 0.6; }
-.cld-dia .cld-banner { fill: var(--bad-bg); stroke: var(--bad); }
-.cld-dia .cld-card { fill: var(--bg); stroke: var(--line-2); }
-.cld-dia .cld-card.on { stroke: var(--ink); stroke-width: 1.5; }
+.cld-dia .cld-cloud { fill: var(--card); }
+.cld-dia .cld-replica { fill: var(--flow-bg); }
+.cld-dia .cld-on { fill: var(--ink); }
+.cld-dia .cld-on-t { fill: var(--ink-text); }
+.cld-dia .cld-gone { fill: var(--zone); }
+.cld-dia .cld-off { fill: var(--part); opacity: 0.6; }
+.cld-dia .cld-banner { fill: var(--bad-bg); stroke: none; }
+.cld-dia .cld-card { fill: var(--part); }
+.cld-dia .cld-card.on { fill: var(--ink); }
+.cld-dia .cld-node:not(.down) { fill: var(--zone); }

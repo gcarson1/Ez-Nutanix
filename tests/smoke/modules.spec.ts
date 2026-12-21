@@ -1,5 +1,6 @@
 // Opens the built file, then every module, and checks it renders with no console errors.
-import { test, expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test, expect } from './fixture';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -148,7 +149,7 @@ test('the menu button drops the top bar actions as bubbles', async ({ page }) =>
   const settings = page.getByRole('button', { name: 'UI settings' });
   await settings.click();
   await expect(settings).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('group', { name: 'UI settings' }).getByRole('switch')).toHaveText([/Original slide home page/, /Full screen/, /Dark theme/]);
+  await expect(page.getByRole('group', { name: 'UI settings' }).getByRole('switch')).toHaveText([/Original slide home page/, /Full screen/, /Dark theme/, /New animations/]);
   const dark = page.getByRole('switch', { name: 'Dark theme' });
   await expect(dark).toHaveAttribute('aria-checked', 'false');
   await dark.click();
@@ -938,5 +939,31 @@ test('data path: an external array keeps the data, and the CVM still carries the
   await expect(page.locator('.show-side')).toContainText('Yes');
   await page.getByRole('group', { name: 'Where data lives' }).getByRole('button', { name: 'HCI' }).click();
   await expect(page.getByRole('group', { name: 'What happens' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the New animations switch swaps the whole look and remembers it, and N does the same', async ({ page }) => {
+  const errors = watchErrors(page);
+  // A viewer who has chosen nothing gets the legacy animations.
+  await page.addInitScript(() => localStorage.removeItem('nax-look'));
+  await page.goto(`${FILE}#/nci/failures`);
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-look', 'legacy');
+  await expect(page.locator('svg.diagram').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'UI settings' }).click();
+  const sw = page.getByRole('switch', { name: 'New animations' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click();
+  await expect(html).toHaveAttribute('data-look', 'new');
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  // only the chosen look's styles are on
+  expect(await page.evaluate(() => [...document.querySelectorAll('style[data-look]')].map((s) => `${(s as HTMLElement).dataset.look}:${(s as HTMLStyleElement).media}`).sort())).toEqual(['legacy:not all', 'new:all']);
+  await expect(page.locator('svg.diagram').first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('nax-look'))).toBe('new');
+  await page.keyboard.press('Escape');
+  await page.locator('.mod-head h1').click();
+  await page.keyboard.press('n');
+  await expect(html).toHaveAttribute('data-look', 'legacy');
   expect(errors).toEqual([]);
 });

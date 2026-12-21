@@ -4,7 +4,8 @@
 // examples; claims are in docs/facts.md (NKP-7 to NKP-9, NKP-16, NKP-17, CNA-6).
 import type { ComponentChildren } from 'preact';
 import { prog } from '../../components/show';
-import { Box, Story, W, fly, pts, type Pt, type StoryStep } from '../ai/kit';
+import { Fly, Snap } from '../../components/trail';
+import { Box, Story, W, pts, type Pt, type StoryStep } from '../ai/kit';
 
 // ── Observability ────────────────────────────────────────────────────────────────────────────────
 const OB_AT = [0, 5, 11, 17];
@@ -130,10 +131,10 @@ export function ObserveScene({ top }: { top: ComponentChildren }) {
               tone={t >= OB.answer ? 'ok' : undefined}
             />
             {OB_NAMES.map((name, i) => {
-              const p = fly(t, OB.up[i], OB.up[i] + 1, upPath(i));
               return (
                 <g key={name}>
                   <polyline points={pts(upPath(i))} class="ai-wire" style={{ opacity: phase >= 1 ? 1 : 0.35 }} />
+                  <Fly t={t} a={OB.up[i]} b={OB.up[i] + 1} path={upPath(i)} />
                   <rect class="nk-cl" x={obX(i)} y={250} width={296} height={84} rx={5} />
                   <text class="d-label" x={obX(i) + 12} y={272} style={{ fontWeight: 600 }}>
                     {name}
@@ -143,7 +144,6 @@ export function ObserveScene({ top }: { top: ComponentChildren }) {
                   <text class="d-sub" x={obX(i) + 44} y={307}>
                     Prometheus · collecting metrics
                   </text>
-                  {p && <circle cx={p[0]} cy={p[1]} r={6} class="ai-req" />}
                 </g>
               );
             })}
@@ -185,7 +185,7 @@ const ACROSS: Pt[] = [
 ];
 
 /** The shop application's namespace: three pods, its configuration and its volume. */
-function Namespace({ x, y, mode }: { x: number; y: number; mode: 'run' | 'gone' | 'copy' | 'none' }) {
+function Namespace({ x, y, mode, age }: { x: number; y: number; /** seconds since it was deleted */ age?: number; mode: 'run' | 'gone' | 'copy' | 'none' }) {
   if (mode === 'none') {
     return (
       <g>
@@ -199,7 +199,9 @@ function Namespace({ x, y, mode }: { x: number; y: number; mode: 'run' | 'gone' 
   const gone = mode === 'gone';
   return (
     <g>
-      <rect class={gone ? 'nk-slot' : 'nk-ns'} x={x} y={y} width={348} height={130} rx={5} style={{ opacity: mode === 'copy' ? 0.55 : 1 }} />
+      <Snap x={x} y={y} w={348} h={130} age={gone ? age : 0}>
+        <rect class="nk-ns" x={x} y={y} width={348} height={130} rx={5} style={{ opacity: mode === 'copy' ? 0.55 : 1 }} />
+      </Snap>
       <text class={`d-sub ${gone ? 'bad-fill' : ''}`} x={x + 12} y={y + 20} style={{ fontWeight: 600 }}>
         {gone ? '✕ namespace shop: deleted' : mode === 'copy' ? 'namespace shop: replicated copy, not running' : 'namespace: shop'}
       </text>
@@ -266,7 +268,6 @@ export function ProtectScene({ top }: { top: ComponentChildren }) {
         const failed = t >= PR.fail;
         const copy = t >= PR.rep[0] + 1.2;
         const up = t >= PR.up;
-        const restore = fly(t, PR.restore, PR.back, DOWN.slice().reverse() as Pt[]);
         return (
           <svg
             class="diagram nk-svg"
@@ -274,7 +275,9 @@ export function ProtectScene({ top }: { top: ComponentChildren }) {
             role="img"
             aria-label="An application runs in a namespace on a cluster at site A. Velero backs it up on a schedule and restores it after the namespace is deleted by mistake. NDK replicates the application to a cluster at site B, where it is recovered when site A is lost."
           >
-            <rect class={`nk-isl${failed ? ' down' : ''}`} x={A.x} y={A.y} width={A.w} height={A.h} rx={6} />
+            <Snap whole {...A} age={t - PR.fail}>
+              <rect class={`nk-isl${failed ? ' down' : ''}`} x={A.x} y={A.y} width={A.w} height={A.h} rx={6} />
+            </Snap>
             <text class="d-label" x={A.x + 14} y={A.y + 22} style={{ fontWeight: 600 }}>
               retail-prod · site A
             </text>
@@ -284,9 +287,15 @@ export function ProtectScene({ top }: { top: ComponentChildren }) {
               </text>
             )}
             <g style={{ opacity: failed ? 0.3 : 1 }}>
-              <Namespace x={A.x + 16} y={A.y + 40} mode={gone ? 'gone' : 'run'} />
+              <Snap whole {...A} age={t - PR.fail}>
+                <Namespace x={A.x + 16} y={A.y + 40} mode={gone ? 'gone' : 'run'} age={t - PR.del} />
+              </Snap>
             </g>
             <polyline points={pts(DOWN)} class="ai-wire" />
+            {PR.backups.map((a) => (
+              <Fly key={a} t={t} a={a} b={a + 0.9} end={a + 1.1} path={DOWN} tone="ink" />
+            ))}
+            <Fly t={t} a={PR.restore} b={PR.back} path={DOWN.slice().reverse()} tone="ok" />
             <rect class="ai-box" x={STORE.x} y={STORE.y} width={STORE.w} height={STORE.h} rx={6} />
             <text class="d-label" x={STORE.x + 14} y={STORE.y + 22} style={{ fontWeight: 600 }}>
               Backup storage
@@ -302,7 +311,10 @@ export function ProtectScene({ top }: { top: ComponentChildren }) {
                 </text>
               </g>
             ))}
-            <polyline points={pts(ACROSS)} class={`ai-wire${copy ? '' : ' idle'}`} />
+            <polyline points={pts(ACROSS)} class="ai-wire" />
+            {PR.rep.map((a) => (
+              <Fly key={a} t={t} a={a} b={a + 1.2} path={ACROSS} tone="ink" end={a === PR.rep[0] ? PR.rep[1] : undefined} />
+            ))}
             <text class={`d-fine ${copy ? '' : 'muted'}`} x={(A.x + A.w + B.x) / 2} y={116} text-anchor="middle" style={{ fontWeight: copy ? 600 : 400 }}>
               NDK
             </text>
@@ -319,15 +331,6 @@ export function ProtectScene({ top }: { top: ComponentChildren }) {
               </text>
             )}
             <Namespace x={B.x + 16} y={B.y + 40} mode={up ? 'run' : copy ? 'copy' : 'none'} />
-            {PR.backups.map((a, i) => {
-              const p = fly(t, a, a + 0.9, DOWN);
-              return p && <rect key={i} class="nk-copy" x={p[0] - 9} y={p[1] - 9} width={18} height={18} rx={3} />;
-            })}
-            {restore && <rect class="nk-copy" x={restore[0] - 9} y={restore[1] - 9} width={18} height={18} rx={3} />}
-            {PR.rep.map((a, i) => {
-              const p = fly(t, a, a + 1.2, ACROSS);
-              return p && <rect key={i} class="nk-copy" x={p[0] - 9} y={p[1] - 9} width={18} height={18} rx={3} />;
-            })}
           </svg>
         );
       }}

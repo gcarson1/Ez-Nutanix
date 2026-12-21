@@ -5,11 +5,12 @@
 import { useMemo } from 'preact/hooks';
 import { useEnum } from '../../../state/route';
 import { STAGES, buildScene, type DrEvent, type DrPhase, type DrScene, type Tier } from '../../../engine/dr';
+import { Camera, Caption, ride, type Box, type Shot } from '../../components/camera';
 import { paced, useClock, useRestartOn } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Drive, VmBox } from '../../components/parts';
 import { Choice, Kpis, Show, ease, phaseAt, prog } from '../../components/show';
-import './style.css';
+import { Capsule, Fly, Snap, Stop, type Pt } from '../../components/trail';
 
 const TIERS: readonly Tier[] = ['async', 'nearsync', 'metro'];
 const EVENTS: readonly DrEvent[] = ['planned', 'unplanned'];
@@ -35,6 +36,7 @@ const MID = W / 2;
 const LINK_Y = ST + 142;
 const LINK_A = AX + SW + 6;
 const LINK_B = BX - 6;
+const LINK: Pt[] = [[LINK_A, LINK_Y], [LINK_B, LINK_Y]];
 // the three VMs the recovery plan starts, in stage order (STAGES: Database, App, Web)
 const VMS = ['db01', 'app01', 'web01'] as const;
 // timeline strip
@@ -56,7 +58,7 @@ const POLICY: Record<Tier, [string, string]> = {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function caption(s: DrScene, ph: DrPhase): { tone: Tone | 'ink'; k: string; text: string } {
+export function caption(s: DrScene, ph: DrPhase): { tone: Tone | 'ink'; k: string; text: string } {
   switch (ph) {
     case 'replicate':
       return {
@@ -103,7 +105,56 @@ function caption(s: DrScene, ph: DrPhase): { tone: Tone | 'ink'; k: string; text
 }
 
 
-function Sites({ s, t }: { s: DrScene; t: number }) {
+// ── where the camera looks ──
+const SITE_A: Box = { x: AX - 6, y: ST - 6, w: SW + 12, h: SH + 12 };
+const SITE_B: Box = { ...SITE_A, x: BX - 6 };
+const BETWEEN: Box = { x: AX + SW, y: ST - 6, w: BX - AX - SW, h: 252 }; // the policy, the link and who decides
+const TIMELINE: Box = { x: 0, y: TL_Y - 58, w: W, h: H - TL_Y + 58 };
+
+/** The camera follows the caption: what writes, what crosses the link, who decides, what starts. */
+export function shotsFor(s: DrScene): Shot[] {
+  const phase = (id: DrPhase) => s.phases.find((p) => p.id === id)?.t;
+  /** With the recovery point `p` on its way across. */
+  const crossing = (p: DrScene['ships'][number], say?: string): Shot => ({ at: p.t, box: (t) => ride(LINK, ease(prog(t, p.t, p.land)), 420, 420 * (H / W)), clear: true, say });
+  const shots: Shot[] =
+    s.tier === 'async'
+      ? [
+          { at: 0 },
+          { at: 0.9, box: SITE_A, say: 'The apps write at Site A.' },
+          crossing(s.ships[0], 'On a schedule (async policies run every 1 to 24 hours) a recovery point is copied to Site B,'),
+          { at: s.ships[0].land + 0.5, box: SITE_A, say: 'so anything written since then exists only at Site A.' },
+          { at: s.ships[1].t },
+        ]
+      : s.tier === 'nearsync'
+        ? [
+            { at: 0, say: 'With NearSync a small recovery point reaches Site B every 1 to 15 minutes,' },
+            { at: 3, box: SITE_A, say: 'so only the last few minutes exist only at Site A.' },
+            { at: 5.5, say: 'Sync replication, for sites under 5 ms apart, copies every write instead.' },
+          ]
+        : [
+            { at: 0 },
+            { at: 0.9, box: SITE_A, say: 'Metro Availability: every write is stored at both sites before the app is told it is done,' },
+            { at: 4, box: SITE_B, say: 'so Site B is never behind.' },
+            { at: 6 },
+          ];
+  if (s.live) {
+    // along with the first VM across the link, then back out: a framed site would fade the others' crossing
+    shots.push({ at: s.fail, box: (t) => ride(LINK, ease(prog(t, s.boot[0], s.boot[0] + 0.5)), 420, 420 * (H / W)), clear: true, say: 'For a planned move the apps live-migrate to Site B one at a time and never stop.' });
+    shots.push({ at: s.boot[1], say: 'Every write is already there, so nothing waits for a final copy.' });
+  } else if (s.event === 'planned') {
+    const final = s.ships[s.ships.length - 1];
+    shots.push({ at: s.fail, box: SITE_A }, crossing(final), { at: s.boot[0], box: SITE_B });
+  } else {
+    const text = caption(s, 'lost').text;
+    shots.push({ at: s.fail, box: SITE_A, say: text.slice(0, text.indexOf('. ') + 1) });
+    // then what that cost: the gap on the timeline, or with Metro the copy that is already there
+    shots.push({ at: s.fail + 0.45, box: s.tier === 'metro' ? SITE_B : TIMELINE, say: text.slice(text.indexOf('. ') + 2) });
+    shots.push({ at: phase('decide')!, box: BETWEEN }, { at: s.go, box: SITE_B });
+  }
+  return [...shots, { at: s.done }];
+}
+
+function Sites({ s, t, shots }: { s: DrScene; t: number; shots: readonly Shot[] }) {
   const unplanned = s.event === 'unplanned';
   const aLost = unplanned && t >= s.fail;
   const aOff = !unplanned && !s.live && t >= s.fail + 1;
@@ -118,18 +169,22 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
   const bWord = t >= s.done ? { w: '✓ apps running here', c: 'ok' } : s.live && t >= s.go ? { w: 'apps arriving live', c: 'flow' } : t >= s.go ? { w: s.decision === 'witness' ? 'restarting the apps' : 'starting the apps in order', c: 'flow' } : aLost ? { w: 'waiting for the go', c: 'warn' } : { w: 'standby · receiving copies', c: 'flow' };
 
   const linkLabel = aLost ? ['Link lost', 'no more copies'] : s.live && t >= s.fail ? ['Live migration', 'memory and state cross over'] : t >= s.fail + 1 && t < s.go && !unplanned ? ['Final copy', 'last changes'] : [tierWord, cadence];
-  const linkCls = aLost ? 'bad broken' : s.tier === 'metro' ? 'ok' : 'flow';
-
+  
   const rowY = (i: number) => ROW_Y + i * ROW;
   // write i lands on the disk of VM i % 3, in cell floor(i / 3)
   const cell = (site: number, i: number) => ({ x: site + 14 + DISK_DX + 5 + Math.floor(i / 3) * PITCH, y: rowY(i % 3) + (VMH - CELL) / 2 });
+
+  /** Site A cracks as one piece when it is lost; what is written on it stays readable. */
+  const crack = (x: number) => ({ whole: true, x, y: ST, w: SW, h: SH, age: x === AX && aLost ? t - s.fail : 0 });
 
   const vm = (site: number, i: number, cls: string, word: string) => {
     const state = ({ on: 'new', off: 'off', boot: 'moving', stopping: 'warn', lost: 'down' } as const)[cls as 'on'];
     return (
       <g key={`${site}-${i}`}>
-        <VmBox x={site + 14} y={rowY(i)} w={VMW} h={VMH} name={VMS[i]} state={state} />
-        <Drive x={site + 14 + DISK_DX} y={rowY(i)} w={DISK_W} h={VMH} state={cls === 'lost' ? 'down' : undefined} />
+        <Snap {...crack(site)}>
+          <VmBox x={site + 14} y={rowY(i)} w={VMW} h={VMH} name={VMS[i]} state={state} />
+          <Drive x={site + 14 + DISK_DX} y={rowY(i)} w={DISK_W} h={VMH} state={cls === 'lost' ? 'down' : undefined} />
+        </Snap>
         <text x={site + 14 + DISK_DX + DISK_W + 10} y={rowY(i) + 18} class={`dr-st ${cls} d-fine`}>
           {word}
         </text>
@@ -139,7 +194,9 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
 
   const site = (x: number, title: string, sub: string, down: boolean, word: { w: string; c: string }) => (
     <>
-      <rect x={x} y={ST} width={SW} height={SH} class={`node-box${down ? ' down' : ''}`} />
+      <Snap {...crack(x)}>
+        <rect x={x} y={ST} width={SW} height={SH} class={`node-box${down ? ' down' : ''}`} />
+      </Snap>
       <text class="d-title" x={x + 14} y={ST + 26} style={{ fontWeight: 600 }}>
         {title}
       </text>
@@ -185,12 +242,8 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
       role="img"
       aria-label={`Two sites, each with three VMs: db01, app01 and web01. A protection policy sets how Site A replicates to Site B (${tierWord}). The recovery plan at Site B starts the VMs in stages: 1 Database, 2 App, 3 Web. ${s.event === 'planned' ? 'A planned failover moves the apps to Site B with no data lost.' : `Site A is lost; ${s.lost ? `${plural(s.lost, 'recent write', 'recent writes')} ${s.lost === 1 ? 'is' : 'are'} lost and` : 'nothing is lost and'} the apps start at Site B.`}`}
     >
-      <defs>
-        <marker id="dr-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0 L10 5 L0 10 z" class={aLost ? 'dr-mk bad' : s.tier === 'metro' ? 'dr-mk ok' : 'dr-mk flow'} />
-        </marker>
-      </defs>
 
+     <Camera shots={shots} w={W} h={H}>
       {/* protection policy: above the link; decides what is replicated and how much can be lost */}
       <g>
         <rect x={AX + SW + 8} y={ST + 4} width={BX - AX - SW - 16} height={92} rx={3} class="dr-card" />
@@ -209,7 +262,12 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
       </g>
 
       {/* link */}
-      <path d={`M${LINK_A} ${LINK_Y} H${LINK_B}`} class={`dr-link ${linkCls}`} marker-end="url(#dr-ar)" />
+      <path d={`M${LINK_A} ${LINK_Y} H${LINK_B}`} class={`wire${aLost ? ' bad' : ''}`} />
+      {aLost && <Stop x={MID} y={LINK_Y} />}
+      {/* recovery points and live VMs draw a line as they cross; synchronous writes are one capsule each */}
+      {s.ships.map((p) => !(p.lost && t >= s.fail) && <Fly key={p.t} t={t} a={p.t} b={p.land} end={p.land + 0.4} path={LINK} head={false} />)}
+      {s.live && VMS.map((n, i) => <Fly key={n} t={t} a={s.boot[i]} b={s.boot[i] + 0.5} path={LINK} label={n} />)}
+      {s.tier === 'metro' && s.writes.map((w, i) => t >= w.t && t < w.atB && <Capsule key={i} path={LINK} f={prog(t, w.t, w.atB)} tone="ok" />)}
       <text x={MID} y={LINK_Y - 30} text-anchor="middle" class={`${aLost ? 'bad-fill' : ''} d-label`} style={{ fontWeight: 600 }}>
         {linkLabel[0]}
       </text>
@@ -219,9 +277,9 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
 
       {/* who decides */}
       {s.tier === 'metro' && (
-        <g>
-          <path d={`M${MID - 66} ${ST + 214} H${AX + SW}`} class="dr-wline" />
-          <path d={`M${MID + 66} ${ST + 214} H${BX}`} class="dr-wline" />
+        <g class={deciding ? 'lit' : undefined}>
+          <path d={`M${MID - 66} ${ST + 214} H${AX + SW}`} class="wire" />
+          <path d={`M${MID + 66} ${ST + 214} H${BX}`} class="wire" />
           <rect x={MID - 66} y={ST + 190} width={132} height={44} class={`dr-witness${deciding ? ' on' : ''}`} />
           <text class="d-label" x={MID} y={ST + 208} text-anchor="middle" style={{ fontWeight: 600 }}>
             Witness
@@ -257,12 +315,19 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
         <text x={AX + 14} y={ST + 206} class="muted d-fine">
           policy through a category.
         </text>
+        {s.writes.map((w, i) => (
+          <Fly key={`w${i}`} t={t} a={w.t - 0.3} b={w.t} end={w.t + 0.2} path={[[appX, rowY(i % 3) + VMH / 2], [cell(AX, i).x + CELL, rowY(i % 3) + VMH / 2]]} w={6} />
+        ))}
         {s.writes.map((w, i) => {
           const p = cell(AX, i);
           if (t < w.t) return <rect key={i} x={p.x} y={p.y} width={CELL} height={CELL} class="dr-slot" />;
           const cls = aLost && w.lost ? 'dr-cell lost' : t >= w.atB ? 'dr-cell both' : 'dr-cell here';
           const inShip = ship && ship.writes.includes(i);
-          return <rect key={i} x={p.x} y={p.y} width={CELL} height={CELL} class={`${cls}${inShip ? ' snap' : ''}`} />;
+          return (
+            <Snap key={i} {...crack(AX)}>
+              <rect x={p.x} y={p.y} width={CELL} height={CELL} class={`${cls}${inShip ? ' snap' : ''}`} />
+            </Snap>
+          );
         })}
       </g>
 
@@ -280,7 +345,7 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
       })}
 
       {/* recovery plan: on the recovery site; decides how the apps start */}
-      <g>
+      <g class={planOn ? 'lit' : undefined}>
         <rect x={CX} y={CY} width={CW} height={68} rx={3} class={`dr-card${planOn ? ' on' : ''}`} />
         <text x={CX + 12} y={CY + 20} class="d-sub" style={{ fontWeight: 600 }}>
           Recovery plan
@@ -301,38 +366,7 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
         ))}
       </g>
 
-      {/* live migration: each app crosses while it keeps running */}
-      {s.live &&
-        VMS.map((n, i) => {
-          const b = s.boot[i];
-          if (t < b || t >= b + 0.5) return null;
-          const cx = AX + SW + 40 + (BX - AX - SW - 80) * ease(prog(t, b, b + 0.5)); // stays in the gap between the sites
-          return (
-            <g key={`lm${i}`}>
-              <rect x={cx - 34} y={LINK_Y - 11} width={68} height={22} class="dr-vm boot" />
-              <text class="d-fine" x={cx} y={LINK_Y + 4} text-anchor="middle" style={{ fontWeight: 600 }}>
-                {n}
-              </text>
-            </g>
-          );
-        })}
-
-      {/* writes dropping from the VM onto its disk at Site A */}
-      {s.writes.map((w, i) => {
-        if (t < w.t - 0.3 || t >= w.t) return null;
-        const p = cell(AX, i);
-        const k = ease(prog(t, w.t - 0.3, w.t));
-        const y0 = rowY(i % 3) + VMH / 2;
-        return <circle key={`d${i}`} cx={appX + (p.x + CELL / 2 - appX) * k} cy={y0 + (p.y + CELL / 2 - y0) * k} r={4} class="dr-dot" />;
-      })}
-      {/* synchronous writes crossing the link */}
-      {s.tier === 'metro' &&
-        s.writes.map((w, i) => {
-          if (t < w.t || t >= w.atB) return null;
-          const k = prog(t, w.t, w.atB);
-          return <circle key={`s${i}`} cx={LINK_A + (LINK_B - LINK_A) * k} cy={LINK_Y} r={5} class="dr-dot ok" />;
-        })}
-      {/* a recovery point on its way */}
+      {/* a recovery point on its way, with the writes it carries */}
       {ship &&
         (() => {
           const n = Math.min(ship.writes.length, 8);
@@ -391,6 +425,7 @@ function Sites({ s, t }: { s: DrScene; t: number }) {
           </text>
         )}
       </g>
+     </Camera>
     </svg>
   );
 }
@@ -410,6 +445,7 @@ export default function Dr() {
   const clock = useClock({ rate: 1, duration: s.end, keys: true, poster: s.done + 0.6, steps });
   useRestartOn(clock, [tier, event]);
   const t = clock.t;
+  const shots = useMemo(() => shotsFor(s), [s]);
   const ph = s.phases[phaseAt(s.phases.map((p) => p.t), t)].id;
   const cap = caption(s, ph);
 
@@ -451,7 +487,7 @@ export default function Dr() {
       foot={
         <>
           <Follow tone={cap.tone} k={cap.k}>
-            <p>{cap.text}</p>
+            <Caption text={cap.text} shots={shots} t={t} />
           </Follow>
           <Kpis
             items={[
@@ -464,13 +500,13 @@ export default function Dr() {
       }
     >
       <div class="diagram-scroll">
-        <Sites s={s} t={t} />
+        <Sites s={s} t={t} shots={shots} />
       </div>
       <Legend
         items={[
           { color: 'var(--ink)', label: 'At both sites' },
           ...(tier === 'metro' ? [] : [{ color: 'var(--warn)', label: 'Only at Site A so far' }, { color: 'var(--flow)', label: 'Recovery point on its way' }]),
-          ...(s.lost ? [{ color: 'var(--bad)', label: 'Lost with Site A', dashed: true }] : []),
+          ...(s.lost ? [{ color: 'var(--bad)', label: 'Lost with Site A' }] : []),
         ]}
       />
       <PlayBar

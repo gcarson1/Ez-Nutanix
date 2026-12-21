@@ -1,7 +1,7 @@
 // An automated accessibility pass (axe-core, WCAG 2 A and AA) over the home page, every module, and every
 // tab or choice the search lists, in both themes. It finds what a scanner can find (contrast, names, roles,
 // labels); keyboard and screen-reader behaviour are covered by the tests in modules.spec.ts.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 import AxeBuilder from '@axe-core/playwright';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';

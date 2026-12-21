@@ -1,6 +1,5 @@
 // Flow: Network Security (microsegmentation) and Virtual Networking (overlay VPCs), one tab each.
 import { Tabs } from '../../components/show';
-import './style.css';
 import { useEnum } from '../../../state/route';
 import { NetSec } from './netsec';
 import { VNet } from './vnet';

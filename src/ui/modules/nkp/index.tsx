@@ -5,21 +5,22 @@
 // them without replacing them; one upgrade and one policy go out from it (the attached AKS cluster
 // keeps Azure's upgrades); the platform team and a developer use the same layer; apps run
 // everywhere. Kubernetes version upgrades themselves are on LCM Rolling Upgrade's Kubernetes (NKP) tab.
+import { Camera, Caption, ride, type Box, type Shot } from '../../components/camera';
 import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar } from '../../components/controls';
 import { Kpis, Show, Tabs, ease, phaseAt, prog, type Point } from '../../components/show';
+import { Fly } from '../../components/trail';
 import { useEnum } from '../../../state/route';
 import AiPlatformView from './aiplat';
 import DualView from './dual';
 import FleetView from './fleet';
 import LifecycleView from './lifecycle';
 import AppsView from './traffic';
-import './style.css';
 
-const S = [0, 8, 16, 24, 33, 42];
-const END = 50;
+export const S = [0, 8, 16, 24, 33, 42];
+export const END = 50;
 
-const SCENES: { tone: Point['tone']; k: string; label: string; text: string }[] = [
+export const SCENES: { tone: Point['tone']; k: string; label: string; text: string }[] = [
   { tone: 'ink', k: 'Islands', label: 'Kubernetes is powerful, but operating every cluster consistently is hard.', text: 'Four places run Kubernetes: Nutanix, VMware, AWS and Azure. Each cluster comes with its own upgrade scripts, monitoring, security and ticket queue, managed its own way.' },
   { tone: 'warn', k: 'Hidden work', label: 'Every cluster becomes its own project.', text: 'Behind every island the same work repeats: provisioning, upgrades, security policies, observability, storage and data protection, developer access and troubleshooting. Four environments, seven jobs each, 28 separate processes.' },
   { tone: 'flow', k: 'NKP arrives', label: 'NKP adds one consistent operating model across Kubernetes environments.', text: 'NKP sits above the environments without replacing them and connects to each. It is open, upstream Kubernetes built from CNCF projects with open-source APIs, so apps and automation stay portable. EKS and AKS each tie you to one cloud, and OpenShift to RHEL and the Red Hat stack; NKP runs across all of these environments, with no lock-in to NKP.' },
@@ -27,7 +28,7 @@ const SCENES: { tone: Point['tone']; k: string; label: string; text: string }[] 
   { tone: 'ok', k: 'Two teams, one road', label: 'Platform teams govern the road. Developers use the road.', text: 'The platform team sees fleet health, compliance and upgrades in one place. A developer asks for a namespace, and it lands on an approved cluster with storage, networking, observability and policy already attached.' },
   { tone: 'ok', k: 'The outcome', label: 'Consistent cloud-native operations wherever the apps run.', text: 'Apps run across private cloud, VMware and public cloud, on the same Kubernetes, storage, data protection, observability and automation, operated one way.' },
 ];
-const STEPS = paced(S, SCENES.map((s) => [s.k, s.text]));
+export const STEPS = paced(S, SCENES.map((s) => [s.k, s.text]));
 /** When the islands' own tools have faded out after NKP arrives; the legend switches then. */
 const TOOLS_GONE = S[2] + 2.2;
 
@@ -52,6 +53,34 @@ const BW = (W - 24 - 5 * 8) / 6;
 const bandX = (i: number) => 12 + i * (BW + 8);
 const ATTACH = ['storage', 'network', 'observability', 'policy'];
 
+const island = (i: number): Box => ({ x: islX(i) - 4, y: ISL.y - 10, w: IW + 8, h: ISL.h + 10 });
+const band = (y: number, h: number): Box => ({ x: 0, y, w: W, h });
+/** A developer's request: down into the layer, behind its guardrails, onto the Nutanix cluster. */
+const REQUEST: [number, number][] = [[725, 92], [725, LAYER.y + 68], [IW / 2, LAYER.y + 68], [IW / 2, ISL.y]];
+
+/** The camera goes with the story: an island, the layer, what it sends out, then the developer's request. */
+export const SHOTS: Shot[] = [
+  { at: 0 },
+  { at: 3.4, box: island(0), say: 'Each cluster comes with its own upgrade scripts, monitoring, security and ticket queue,' },
+  { at: 6.4 },
+  { at: 9.4, box: { x: islX(0) - 4, y: 34, w: IW + 8, h: H - 34 }, say: 'Behind every island the same work repeats:' },
+  { at: 12.8, say: 'Four environments, seven jobs each, 28 separate processes.' },
+  { at: 18.6, box: band(LAYER.y, ISL.y - LAYER.y + 24), say: 'NKP sits above the environments without replacing them and connects to each.' },
+  { at: 20.8, box: band(LAYER.y, LAYER.h), say: 'It is open, upstream Kubernetes built from CNCF projects with open-source APIs,' },
+  { at: 23.4 },
+  { at: 24.6, say: 'The clusters now share one status language.' },
+  { at: 26, box: band(200, H - 200), say: 'A policy goes to all four;' },
+  { at: 28, box: { x: 0, y: 200, w: islX(3) - IG + 8, h: H - 200 }, say: 'an upgrade goes to the three NKP clusters,' },
+  { at: 30, box: island(3), say: 'while the attached AKS cluster keeps following Azure’s own upgrades.' },
+  { at: 32 },
+  { at: 33.8, box: { x: 0, y: 0, w: 476, h: 96 }, say: 'The platform team sees fleet health, compliance and upgrades in one place.' },
+  { at: 35.4, box: { x: 484, y: 0, w: 476, h: 96 }, say: 'A developer asks for a namespace,' },
+  // the request takes 2.6 s from S[4] + 2.5
+  { at: 36.2, box: (t) => ride(REQUEST, prog(t, S[4] + 2.5, S[4] + 5.1), 440, 195), clear: true, say: 'and it lands on an approved cluster' },
+  { at: 38.6, box: { x: 0, y: ISL.y - 26, w: 560, h: ISL.h + 26 }, say: 'with storage, networking, observability and policy already attached.' },
+  { at: 41 },
+];
+
 function NkpDiagram({ t }: { t: number }) {
   const sc = phaseAt(S, t);
   const islandsIn = (i: number) => ease(prog(t, 0.2 + i * 0.35, 0.9 + i * 0.35));
@@ -71,26 +100,14 @@ function NkpDiagram({ t }: { t: number }) {
     sc === 5 || (sc === 3 && (t < upgradeAt ? b === 1 || b === 5 : b === 0 || b === 5)) || (sc === 4 && t >= reqAt && (b === 1 || b === 3));
   const cx = (i: number) => islX(i) + IW / 2;
 
-  // a dot that drops from the layer to an island
-  const drop = (i: number, at: number) => {
-    const f = prog(t, at + i * 0.2, at + 1.2 + i * 0.2);
-    return f > 0 && f < 1 ? <circle key={`d${i}${at}`} cx={cx(i)} cy={LAYER.y + LAYER.h + (ISL.y + 40 - LAYER.y - LAYER.h) * ease(f)} r={5} class="nk-dot" /> : null;
-  };
-  // the developer's request: down into the layer, through its guardrails, onto the Nutanix cluster
-  const req = (() => {
-    const f = prog(t, reqAt, reqAt + 2.6);
-    if (sc !== 4 || f <= 0 || f >= 1) return null;
-    const pts: [number, number][] = [[725, 92], [725, LAYER.y + 62], [cx(0), LAYER.y + 62], [cx(0), ISL.y + 44]];
-    const seg = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]));
-    let d = ease(f) * seg.reduce((a, b) => a + b, 0);
-    let k = 0;
-    while (k < seg.length - 1 && d > seg[k]) d -= seg[k++];
-    const r = Math.min(1, d / seg[k]);
-    return <circle cx={pts[k][0] + (pts[k + 1][0] - pts[k][0]) * r} cy={pts[k][1] + (pts[k + 1][1] - pts[k][1]) * r} r={6} class="nk-dot req" />;
-  })();
+  // what the layer sends down to an island
+  const drop = (i: number, at: number, tone: 'ink' | 'flow', end?: number) => (
+    <Fly key={`d${i}${at}`} t={t} a={at + i * 0.2} b={at + 1.2 + i * 0.2} end={end} path={[[cx(i), LAYER.y + LAYER.h], [cx(i), ISL.y]]} tone={tone} />
+  );
 
   return (
     <svg class="diagram nk-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Four Kubernetes environments, Nutanix, VMware vSphere, AWS and an attached Azure AKS cluster, each start out managed separately. The NKP layer arrives above them with six capabilities, connects to every cluster, sends one policy to all four and one upgrade to the three NKP clusters, gives the platform team one view and lands a developer's namespace on an approved cluster.">
+     <Camera shots={SHOTS} w={W} h={H}>
       {/* the on-screen label for the first two scenes, where the NKP layer will be */}
       {sc < 2 && (
         <text x={W / 2} y={sc === 0 ? 150 : 24} text-anchor="middle" class="halo d-title" style={{ fontWeight: 600, opacity: sc === 0 ? ease(prog(t, 1.4, 2.4)) : 1 }}>
@@ -140,6 +157,7 @@ function NkpDiagram({ t }: { t: number }) {
       {layerIn > 0 && (
         <g style={{ opacity: layerIn, transform: `translateY(${(1 - layerIn) * -20}px)` }}>
           <rect x={0} y={LAYER.y} width={W} height={LAYER.h} class="nk-layer" />
+          <Fly t={t} a={reqAt} b={reqAt + 2.6} path={REQUEST} />
           <text class="d-title" x={12} y={LAYER.y + 22} style={{ fontWeight: 650 }}>
             Nutanix Kubernetes Platform
           </text>
@@ -170,9 +188,8 @@ function NkpDiagram({ t }: { t: number }) {
         </g>
       )}
       {ENVS.map((_, i) => linkIn(i) > 0 && <line key={i} x1={cx(i)} x2={cx(i)} y1={LAYER.y + LAYER.h} y2={LAYER.y + LAYER.h + (ISL.y - LAYER.y - LAYER.h) * linkIn(i)} class="nk-link" />)}
-      {sc === 3 && ENVS.map((_, i) => drop(i, policyAt))}
-      {sc === 3 && ENVS.map((e, i) => e.nkp && drop(i, upgradeAt))}
-      {req}
+      {ENVS.map((_, i) => drop(i, policyAt, 'ink', upgradeAt - 0.5))}
+      {ENVS.map((e, i) => e.nkp && drop(i, upgradeAt, 'flow'))}
 
       {/* the environments */}
       {ENVS.map((e, i) => {
@@ -188,7 +205,7 @@ function NkpDiagram({ t }: { t: number }) {
             <text x={x + 12} y={ISL.y + 35} class="muted d-fine">
               {e.sub}
             </text>
-            <rect x={x + 10} y={ISL.y + 44} width={IW - 20} height={58} rx={4} class={`nk-cl${sc >= 3 ? ' on' : ''}`} />
+            <rect x={x + 10} y={ISL.y + 44} width={IW - 20} height={58} rx={4} class="nk-cl in" />
             <text class="d-sub" x={x + 20} y={ISL.y + 61} style={{ fontWeight: 600 }}>
               Kubernetes
             </text>
@@ -240,6 +257,7 @@ function NkpDiagram({ t }: { t: number }) {
           {`team-a gets ${ATTACH.join(', ')} attached`}
         </text>
       )}
+     </Camera>
     </svg>
   );
 }
@@ -268,7 +286,7 @@ function Also() {
 }
 
 function OverviewView() {
-  const clock = useClock({ rate: 1, duration: END, keys: true, poster: S[3] + 6.5, steps: STEPS });
+  const clock = useClock({ rate: 1, duration: END, keys: true, poster: S[3] + 8.5, steps: STEPS });
   const t = clock.t;
   const sc = phaseAt(S, t);
   const scene = SCENES[sc];
@@ -280,7 +298,7 @@ function OverviewView() {
       foot={
         <>
           <Follow tone={scene.tone} k={scene.k}>
-            <p>{scene.text}</p>
+            <Caption text={scene.text} shots={SHOTS} t={t} />
           </Follow>
           <Kpis
             items={[

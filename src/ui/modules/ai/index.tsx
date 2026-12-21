@@ -9,13 +9,13 @@ import { paced, useClock, useRestartOn } from '../../components/clock';
 import { NodeFrame } from '../../components/parts';
 import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/controls';
 import { Choice, Kpis, Show, Tabs, ease, phaseAt, prog } from '../../components/show';
+import { Capsule, Fly } from '../../components/trail';
 import GatewayView from './gateway';
 import GpusView from './gpus';
-import { W, along, type Pt } from './kit';
+import { W, type Pt } from './kit';
 import OverviewView from './overview';
 import OwnView from './own';
 import SpeedView from './speed';
-import './style.css';
 
 const H = 364; // the site frame ends 28 below the last of four replicas
 const CY = 197;
@@ -67,18 +67,15 @@ function GpuChip({ x, y, kind, used, cap, off }: { x: number; y: number; kind: s
   );
 }
 
-/** Where a request (or its answer) is at time t, or null when it is not on screen. */
-function dotAt(j: Job, t: number, n: number): { p: Pt; answer: boolean } | null {
-  if (t < j.sent || t >= j.back) return null;
-  if (t < j.arrive) return { p: along(IN, ease(prog(t, j.sent, j.arrive))), answer: false };
-  if (t < j.dispatch) return null; // waiting: drawn in the endpoint's queue
+/** The route a request (or its answer) is on at time t and how far along it is, or null while it waits or is worked on. */
+function legAt(j: Job, t: number, n: number): { path: Pt[]; f: number; answer: boolean } | null {
   const path = fan(j.replica, n);
-  if (t < j.begin) return { p: along(path, prog(t, j.dispatch, j.begin)), answer: false };
-  const y = repY(j.replica, n) + POD.dy + 21;
-  if (t < j.done) return { p: [RX + BAR.x0 + (BAR.x1 - BAR.x0) * prog(t, j.begin, j.done), y], answer: false };
   const home = j.done + T.hop;
-  if (t < home) return { p: along([[RX + BAR.x1, y], ...path.slice().reverse()], prog(t, j.done, home)), answer: true };
-  return { p: along(IN.slice().reverse() as Pt[], ease(prog(t, home, j.back))), answer: true };
+  if (t >= j.sent && t < j.arrive) return { path: IN, f: prog(t, j.sent, j.arrive), answer: false };
+  if (t >= j.dispatch && t < j.begin) return { path, f: prog(t, j.dispatch, j.begin), answer: false };
+  if (t >= j.done && t < home) return { path: path.slice().reverse(), f: prog(t, j.done, home), answer: true };
+  if (t >= home && t < j.back) return { path: IN.slice().reverse(), f: prog(t, home, j.back), answer: true };
+  return null;
 }
 
 function Picture({ where, plan, t }: { where: Where; plan: ServePlan; t: number }) {
@@ -133,8 +130,6 @@ function Picture({ where, plan, t }: { where: Where; plan: ServePlan; t: number 
       <text x={mb.x + mb.w / 2} y={mb.y + 76} text-anchor="middle" class="muted d-sub">
         {site.modelHow}
       </text>
-      {t < loaded + 0.6 &&
-        Array.from({ length: n }, (_, r) => <polyline key={r} points={loadPath(r).map((q) => q.join(',')).join(' ')} class="ai-load" />)}
 
       {/* apps and the endpoint */}
       <rect class="ai-box" x={APPS.x} y={APPS.y} width={APPS.w} height={APPS.h} />
@@ -149,6 +144,14 @@ function Picture({ where, plan, t }: { where: Where; plan: ServePlan; t: number 
         const p = fan(r, n);
         return <polyline key={r} points={[[EP.x + EP.w, CY], ...p.slice(1, 3), [RX, p[3][1]]].map((q) => q.join(',')).join(' ')} class={`ai-wire${stopped(r) ? ' cut' : ''}`} />;
       })}
+      {/* the model's copies, requests and answers: behind the boxes they arrive at */}
+      {Array.from({ length: n }, (_, r) => (
+        <Fly key={r} t={t} a={LOAD.start + r * 0.08} b={LOAD.start + r * 0.08 + LOAD.flight} end={loaded + 0.8} path={[...loadPath(r), gpuC(r)]} tone="ink" />
+      ))}
+      {plan.jobs.map((j) => {
+        const leg = legAt(j, t, n);
+        return leg && <Capsule key={j.id} path={leg.path} f={leg.f} tone={leg.answer ? 'ok' : 'flow'} />;
+      })}
       <rect class="ai-ep" x={EP.x} y={EP.y} width={EP.w} height={EP.h} />
       <text class="d-title" x={EP_CX} y={EP.y + 24} text-anchor="middle" style={{ fontWeight: 600 }}>
         Inference endpoint
@@ -160,7 +163,7 @@ function Picture({ where, plan, t }: { where: Where; plan: ServePlan; t: number 
         {waiting.length ? 'waiting' : 'no queue'}
       </text>
       {waiting.slice(0, 7).map((j, i) => (
-        <circle key={j.id} cx={EP.x + 74 + i * 15} cy={EP.y + 84} r={5.5} class="ai-req" />
+        <rect key={j.id} x={EP.x + 69 + i * 15} y={EP.y + 78.5} width={11} height={11} rx={3} class="ai-req" />
       ))}
       {waiting.length > 7 && (
         <text x={EP.x + EP.w - 8} y={EP.y + 88} text-anchor="end" class="warn-fill d-fine" style={{ fontWeight: 600 }}>
@@ -190,19 +193,6 @@ function Picture({ where, plan, t }: { where: Where; plan: ServePlan; t: number 
         );
       })}
 
-      {/* the model copies flying in */}
-      {Array.from({ length: n }, (_, r) => {
-        const a = LOAD.start + r * 0.08;
-        if (t < a || t >= a + LOAD.flight) return null;
-        const [x, y] = along([...loadPath(r), gpuC(r)], ease(prog(t, a, a + LOAD.flight)));
-        return <rect key={r} class="ai-model" x={x - 9} y={y - 9} width={18} height={18} rx={3} />;
-      })}
-
-      {/* requests and answers */}
-      {plan.jobs.map((j) => {
-        const d = dotAt(j, t, n);
-        return d && <circle key={j.id} cx={d.p[0]} cy={d.p[1]} r={6} class={d.answer ? 'ai-ans' : 'ai-req'} />;
-      })}
     </svg>
   );
 }
