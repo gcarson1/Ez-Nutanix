@@ -553,7 +553,7 @@ body.stage .bar-in { padding: 0; gap: var(--sp-2); }
 
 /* What is new in the menu (App.tsx SEEN): a dot on the menu button and on UI settings, a tag on a switch. */
 .cue { position: absolute; width: 0.75rem; height: 0.75rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
-.cue-ok { top: -0.125rem; right: -0.125rem; background: var(--ok); }
+.cue-ok { top: -0.125rem; right: -0.125rem; background: var(--flow); }
 .cue-flow { top: -0.125rem; right: -0.125rem; background: var(--flow); }
 .new-tag { flex: none; padding: 0.0625rem 0.4rem; border-radius: 999px; background: var(--flow); color: #0d1117; font: 700 0.6875rem / 1.4 var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; }
 :root[data-theme='light'] .new-tag { color: #fff; }
