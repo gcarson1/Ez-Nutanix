@@ -977,3 +977,31 @@ test('the New animations switch swaps the whole look and remembers it, and N doe
   await expect(html).toHaveAttribute('data-look', 'legacy');
   expect(errors).toEqual([]);
 });
+
+test('the menu points at what is new: a green dot, then a blue one on UI settings, then New tags until a switch is flipped', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/nci/cluster`);
+  const dot = (kind: string) => page.locator(`.cue-${kind}`);
+  await expect(dot('ok')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(dot('ok')).toHaveCount(0);
+  await expect(dot('flow')).toHaveCount(1);
+  await page.getByRole('button', { name: 'UI settings' }).click();
+  await expect(dot('flow')).toHaveCount(0);
+  const tags = page.locator('.new-tag');
+  await expect(page.getByRole('switch', { name: 'Original slide home page' }).locator('.new-tag')).toHaveText('New');
+  await expect(page.getByRole('switch', { name: 'New animations' }).locator('.new-tag')).toHaveText('New');
+  await expect(tags).toHaveCount(2);
+  // A tag goes when its own switch is flipped; the others stay, and none of it comes back after a reload.
+  await page.getByRole('switch', { name: 'New animations' }).click();
+  await expect(tags).toHaveCount(1);
+  await expect(page.getByRole('switch', { name: 'Dark theme' }).locator('.new-tag')).toHaveCount(0);
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator('.bar-menu')).toBeVisible({ timeout: 6000 });
+    expect(await page.evaluate(() => localStorage.getItem('nax-seen'))).toBe('menu,settings,animations');
+  }).toPass({ timeout: 40_000 });
+  await expect(dot('ok')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+

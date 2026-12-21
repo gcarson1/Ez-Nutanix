@@ -189,7 +189,18 @@ function Presenter({ def, onClose }: { def: ModuleDef | undefined; onClose: () =
 }
 
 type Bubble = { label: string; icon: string; keys: string; pressed?: boolean; run: () => void };
-type Setting = { label: string; keys: string; on: boolean; run: () => void };
+type Setting = { label: string; keys: string; on: boolean; run: () => void; /** Shows a "New" tag until this switch is first flipped. */ cue?: string };
+
+// Cues that point at what is new in the menu: a green dot on the menu button until it is opened, a blue one on
+// UI settings until it is opened, and a "New" tag on a switch until it is flipped. Remembered in this browser.
+const SEEN = 'nax-seen';
+function readSeen(): string[] {
+  try {
+    return (localStorage.getItem(SEEN) ?? '').split(',').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
 
 // The menu is opened often: after the first few opens in a session its bubbles appear at once, not one by one.
 let menuOpens = 0;
@@ -201,6 +212,17 @@ let menuOpens = 0;
 function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) {
   const [open, setOpen] = useState(false);
   const [sets, setSets] = useState(false);
+  const [seen, setSeen] = useState(readSeen);
+  const see = (id: string) => {
+    if (seen.includes(id)) return;
+    const next = [...seen, id];
+    setSeen(next);
+    try {
+      localStorage.setItem(SEEN, next.join(','));
+    } catch {
+      /* storage unavailable: the cue shows again next time */
+    }
+  };
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   // A layout effect, so the listeners are there before the next key: an Esc pressed at once must not reach the page's Esc (up a level).
@@ -239,6 +261,7 @@ function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) 
           if (!open) {
             menuOpens++;
             setSets(false);
+            see('menu');
           }
           setOpen(!open);
         }}
@@ -253,6 +276,7 @@ function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) 
           <Icon name="x" />
         </span>
       </button>
+      {!seen.includes('menu') && <span class="cue cue-ok" aria-hidden="true" />}
       {open && (
         <div class={`bubbles${menuOpens > 3 ? ' quick' : ''}`} role="group" aria-label="Menu">
           {items.map((b, i) => (
@@ -276,8 +300,14 @@ function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) 
               </span>
             </button>
           ))}
-          <button type="button" class="bubble" style={{ '--i': items.length }} aria-label="UI settings" aria-expanded={sets} onClick={() => setSets(!sets)}>
+          <button type="button" class="bubble" style={{ '--i': items.length }} aria-label="UI settings" aria-expanded={sets}
+            onClick={() => {
+              setSets(!sets);
+              see('settings');
+            }}
+          >
             <Icon name="settings" />
+            {!seen.includes('settings') && <span class="cue cue-flow" aria-hidden="true" />}
             <span class="bubble-tip" aria-hidden="true">
               UI settings
             </span>
@@ -286,8 +316,23 @@ function BarMenu({ items, settings }: { items: Bubble[]; settings: Setting[] }) 
             <div class="settings" role="group" aria-label="UI settings">
               {settings.map((s) => (
                 // The whole row is the switch: one big target, and screen readers hear its name and on/off.
-                <button key={s.label} type="button" class="set-row" role="switch" aria-checked={s.on} onClick={s.run}>
+                <button
+                  key={s.label}
+                  type="button"
+                  class="set-row"
+                  role="switch"
+                  aria-checked={s.on}
+                  onClick={() => {
+                    if (s.cue) see(s.cue);
+                    s.run();
+                  }}
+                >
                   <span class="set-l">{s.label}</span>
+                  {s.cue && !seen.includes(s.cue) && (
+                    <span class="new-tag" aria-hidden="true">
+                      New
+                    </span>
+                  )}
                   <kbd>{s.keys}</kbd>
                   <span class="knob" aria-hidden="true" />
                 </button>
@@ -741,11 +786,11 @@ export function App() {
               ...(matchMedia('(hover: none)').matches ? [] : [{ label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', run: () => setDialog('keys') }]),
             ]}
             settings={[
-              { label: 'Original slide home page', keys: 'H', on: home === 'slide', run: toggleHome },
+              { label: 'Original slide home page', keys: 'H', on: home === 'slide', run: toggleHome, cue: 'home' },
               { label: 'Full screen', keys: 'F', on: stage, run: toggleStage },
               { label: 'Dark theme', keys: 'T', on: theme === 'dark', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
               // Off is the legacy animations, the way they were before the restyle and the camera.
-              { label: 'New animations', keys: 'N', on: look === 'new', run: () => setLook(look === 'new' ? 'legacy' : 'new') },
+              { label: 'New animations', keys: 'N', on: look === 'new', run: () => setLook(look === 'new' ? 'legacy' : 'new'), cue: 'animations' },
             ]}
           />
         </div>
