@@ -19,6 +19,7 @@ import * as nkp from '../../src/ui/modules/nkp';
 import * as ai from '../../src/ui/modules/ai/overview';
 import * as gw from '../../src/ui/modules/ai/gateway';
 import * as esxi from '../../src/ui/modules/partial/esxi';
+import * as ops from '../../src/ui/modules/ncm/ops';
 import * as tier from '../../src/ui/modules/datalens/tiering';
 import * as ec from '../../src/ui/modules/capacity/ec';
 import * as dom from '../../src/ui/modules/capacity/domains';
@@ -101,6 +102,7 @@ const TOURS: Tour[] = [
   { name: 'unified storage overview', shots: sto.SHOTS, text: (t: number) => sto.SCENES[phaseAt(sto.S, t)].text, w: 960, h: 424, poster: sto.S[3] + 7.5, end: sto.END, steps: sto.STEPS },
   { name: 'Kubernetes overview', shots: nkp.SHOTS, text: (t: number) => nkp.SCENES[phaseAt(nkp.S, t)].text, w: 960, h: 424, poster: nkp.S[3] + 8.5, end: nkp.END, steps: nkp.STEPS },
   { name: 'Enterprise AI overview', shots: ai.SHOTS, text: (t: number) => ai.STEPS[phaseAt(ai.S, t)].text, w: 960, h: 398, poster: ai.END - 1, end: ai.END, steps: paced(ai.S, ai.STEPS.map((c) => [c.k, c.text])) },
+  ...[10, 50, 90].map((n) => ({ name: `Intelligent Operations: ${n} VMs`, shots: ops.shotsFor(n), text: (t: number) => ops.stepsFor(n)[phaseAt(ops.S, t)].text, w: ops.W, h: ops.H, poster: ops.END - 0.5, end: ops.END, steps: paced(ops.S, ops.stepsFor(n).map((s) => [s.k, s.text])) })),
   { name: 'Agent Gateway', shots: gw.SHOTS, text: (t: number) => gw.STEPS_TEXT[phaseAt(gw.P, t)].text, w: 960, h: 352, poster: gw.POSTER, end: gw.END, steps: gw.STEPS },
   ...(['stay', 'conv'] as const).map((go) => {
     const { end, text, h, steps } = esxi.tour(go);

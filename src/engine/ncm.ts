@@ -78,6 +78,47 @@ export function stretches(hit: boolean[]): { start: number; end: number }[] {
   return out;
 }
 
+// ── AIOps: one day on one VM, and how long a cluster lasts ──
+/** Half the width of the normal range, in CPU points. */
+export const DAY_BAND = 10;
+
+/** Normal CPU for hour `h` (0 to 24) of a VM that is busy in working hours. */
+export const dayNormal = (h: number) => 18 + 30 / (1 + Math.exp(-(h - 8) * 1.4)) - 26 / (1 + Math.exp(-(h - 19) * 1.2));
+
+/** That VM's CPU on the day of the story: normal, with a spike at 3 a.m. */
+export const dayCpu = (h: number) => dayNormal(h) + 3 * Math.sin(h * 2.3) + 2 * Math.sin(h * 5.1) + 42 * Math.exp(-(((h - 3) / 0.55) ** 2));
+
+/** A cluster in percent of today's capacity: used now, growth a day, what one more VM takes, and what idle and oversized VMs hold. */
+export const RESOURCES = {
+  CPU: { used: 58, perDay: 0.36, perVm: 0.2, waste: 14 },
+  Memory: { used: 70, perDay: 0.48, perVm: 0.3, waste: 12 },
+  Storage: { used: 47, perDay: 0.3, perVm: 0.16, waste: 3 },
+} as const;
+
+/** What one more node adds: the example cluster has four. */
+export const NODE_SHARE = 25;
+export const GOAL_DAYS = 90;
+
+/** A what-if plan: VMs added, the share of the waste removed (0 to 1), nodes added. */
+export interface Plan {
+  vms?: number;
+  trimmed?: number;
+  nodes?: number;
+}
+
+/** Days until one resource is full. */
+export function runwayDays(r: keyof typeof RESOURCES, { vms = 0, trimmed = 0, nodes = 0 }: Plan = {}): number {
+  const { used, perDay, perVm, waste } = RESOURCES[r];
+  return Math.max(0, (100 + nodes * NODE_SHARE - used - vms * perVm + trimmed * waste) / perDay);
+}
+
+/** The fewest nodes that keep every resource going for the goal, with the waste already removed. */
+export function nodesFor(vms: number): number {
+  let nodes = 0;
+  while ((Object.keys(RESOURCES) as (keyof typeof RESOURCES)[]).some((r) => runwayDays(r, { vms, trimmed: 1, nodes }) < GOAL_DAYS)) nodes++;
+  return nodes;
+}
+
 // ── self-service ──
 export interface CatalogItem {
   id: string;

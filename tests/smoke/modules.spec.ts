@@ -1,6 +1,6 @@
 // Opens the built file, then every module, and checks it renders with no console errors.
 import { type Page } from '@playwright/test';
-import { test, expect } from './fixture';
+import { LOOK, test, expect } from './fixture';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -686,6 +686,19 @@ test('Data Lens: Unusual activity shows the fixed rule missing a mass delete and
   await page.getByRole('button', { name: /Schedules and exclusions/ }).click();
   await expect(page.locator('.show-foot .kpis')).toContainText('svc-backup');
   await expect(page.locator('.diagram')).toContainText('Alerts today: 2');
+  expect(errors).toEqual([]);
+});
+
+test('Intelligent Operations: the what-if slider jumps to the plan and changes the runway and the nodes to add', async ({ page }) => {
+  test.skip(LOOK === 'legacy', 'the legacy look keeps the anomaly chart');
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/ncm`);
+  await page.getByRole('slider', { name: 'VMs to add in the what-if plan' }).fill('90');
+  await expect(page.locator('.follow')).toContainText('drop from 63 days to 6.');
+  await expect(page.locator('.show-foot .kpis')).toContainText('6 days');
+  await page.getByRole('button', { name: /Close the gap/ }).click();
+  await expect(page.locator('.follow')).toContainText('what to add: 2 nodes');
+  expect(page.url()).toContain('vms=90');
   expect(errors).toEqual([]);
 });
 

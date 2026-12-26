@@ -3,7 +3,21 @@
 .diagram .ncm-band { fill: var(--ink); fill-opacity: 0.28; stroke: var(--ink-fg); stroke-opacity: 0.5; stroke-width: 0.75; }
 .diagram .ncm-fixed { stroke: var(--s2); stroke-width: 1.5; }
 .diagram .ncm-cpu { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linejoin: round; }
+
 .diagram .ncm-cursor { stroke: var(--ink-fg); stroke-width: 1.5; opacity: 0.6; }
+
+/* Intelligent Operations: the what-if slider, the runway chart and the planned VMs */
+.ncm-what .choice-l { white-space: nowrap; }
+.ncm-what { flex-direction: row; align-items: center; gap: var(--sp-3); }
+.diagram .ncm-use { stroke-width: 3; stroke-linecap: round; }
+.diagram .ncm-run { --c: var(--flow); fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; }
+.diagram .ncm-end { --c: var(--flow); fill: var(--c); }
+.diagram :is(.ncm-run, .ncm-end).ink { --c: var(--ink-fg); }
+.diagram :is(.ncm-run, .ncm-end).ok { --c: var(--ok); }
+.diagram .ncm-before { fill: none; stroke: var(--line-2); stroke-width: 2.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.diagram .ncm-goal { stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.diagram .ncm-dot { stroke: var(--card); stroke-width: 2; }
+.diagram .ncm-plan { fill: none; stroke: var(--flow); stroke-width: 1.5; }
 
 .diagram .ss-box { fill: var(--card); rx: 6px; }
 .diagram .ss-h { font-size: 15px; font-weight: 650; }

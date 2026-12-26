@@ -5,14 +5,20 @@ import {
   budgetState,
   cpuSeries,
   crossDay,
+  DAY_BAND,
+  dayCpu,
+  dayNormal,
   demand,
   evaluate,
   factorAt,
+  GOAL_DAYS,
   monthlyCost,
+  nodesFor,
   paceEnd,
   provSteps,
   requestSteps,
   runRequests,
+  runwayDays,
   score,
   SS_PROJECT,
   SS_REQUESTS,
@@ -174,5 +180,27 @@ describe('self-service story', () => {
     const runs = runRequests(SS_PROJECT, SS_REQUESTS);
     expect(runs.map((r) => r.p.used.vcpu)).toEqual([16, 20, 36, 36]);
     expect(runs[3].v.after.vcpu).toBeLessThanOrEqual(SS_PROJECT.quota.vcpu);
+  });
+});
+
+describe('Intelligent Operations story', () => {
+  it('the 3 a.m. spike is the only thing outside the normal range, and a fixed 70% alarm misses it', () => {
+    const hours = Array.from({ length: 241 }, (_, i) => i / 10);
+    const out = hours.filter((h) => Math.abs(dayCpu(h) - dayNormal(h)) > DAY_BAND);
+    expect(out).toContain(3);
+    expect(Math.min(...out)).toBeGreaterThan(2);
+    expect(Math.max(...out)).toBeLessThan(4);
+    expect(Math.max(...hours.map(dayCpu))).toBeLessThan(70);
+  });
+  it('memory runs out first, and for every slider value the captions hold: less waste still misses the goal, the nodes meet it, one fewer would not', () => {
+    for (let vms = 10; vms <= 90; vms += 10) {
+      const nodes = nodesFor(vms);
+      for (const plan of [{}, { vms }, { vms, trimmed: 1 }, { vms, trimmed: 1, nodes }]) for (const r of ['CPU', 'Storage'] as const) expect(runwayDays('Memory', plan)).toBeLessThan(runwayDays(r, plan));
+      expect(runwayDays('Memory', { vms })).toBeLessThan(runwayDays('Memory'));
+      expect(Math.round(runwayDays('Memory', { vms, trimmed: 1 }))).toBeLessThan(GOAL_DAYS);
+      expect(nodes).toBeGreaterThan(0);
+      expect(runwayDays('Memory', { vms, trimmed: 1, nodes })).toBeGreaterThanOrEqual(GOAL_DAYS);
+      expect(runwayDays('Memory', { vms, trimmed: 1, nodes: nodes - 1 })).toBeLessThan(GOAL_DAYS);
+    }
   });
 });

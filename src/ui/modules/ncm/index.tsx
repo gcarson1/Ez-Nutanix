@@ -5,9 +5,7 @@ import { useMemo } from 'preact/hooks';
 import { useEnum } from '../../../state/route';
 import {
   accrued,
-  anomalyBand,
   budgetState,
-  cpuSeries,
   crossDay,
   monthlyCost,
   paceEnd,
@@ -18,8 +16,6 @@ import {
   SS_PROJECT,
   SS_REQUESTS,
   stepAt,
-  stretches,
-  withSpike,
   type Check,
   type ProvStep,
   type Surge,
@@ -30,6 +26,7 @@ import { Follow, Illus, Legend, PlayBar, type Tone } from '../../components/cont
 import { Icon } from '../../components/Icon';
 import { Choice, Kpis, Points, Show, ease, phaseAt, prog, type Point, Tabs } from '../../components/show';
 import { Trail, Wall, bounced, type Pt } from '../../components/trail';
+import { AiOps } from './ops';
 
 type Line = { tone: Tone | 'ink'; k: string; text: string };
 
@@ -41,171 +38,6 @@ const TIER_TIP = {
 const W = 960;
 
 const REPLATFORM = ' NCM is being re-platformed, and its services are not all deployed the same way, so check what your release runs and where.';
-
-// ───────────────────────── AIOps ─────────────────────────
-const DAYS = 21;
-const LEARN = 14;
-const K_SIGMA = 3;
-const FIXED = 70;
-const SPIKE = 35;
-const DRAW_FROM = 0.8;
-const DRAW_DUR = 8;
-const AI_END = DRAW_FROM + DRAW_DUR + 0.6;
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/** Two spikes in the same week: one at 3 a.m. that a fixed alarm misses, one on a busy afternoon that it catches. */
-const SPIKES = [
-  { at: 1 * 24 + 2, when: 'at 3 a.m.' },
-  { at: 3 * 24 + 13, when: 'at 2 p.m.' },
-];
-
-/** 12-hour clock for the readout: 0 is 12 a.m., 13 is 1 p.m. */
-const hour12 = (h: number) => `${h % 12 || 12} ${h < 12 ? 'a.m.' : 'p.m.'}`;
-
-function useWeek() {
-  return useMemo(() => {
-    const series = SPIKES.reduce((sr, sp) => withSpike(sr, LEARN * 24 + sp.at, SPIKE), cpuSeries(DAYS, 11));
-    const pts = anomalyBand(series, K_SIGMA, LEARN).slice(LEARN * 24);
-    const flagged = stretches(pts.map((p) => p.out));
-    const fixed = stretches(pts.map((p) => p.v > FIXED));
-    const peaks = flagged.map((f) => Math.max(...pts.slice(f.start, f.end).map((p) => p.v)));
-    const flagAt = flagged.map((f) => DRAW_FROM + (f.start / (pts.length - 1)) * DRAW_DUR);
-    return { pts, flagged, fixed, peaks, flagAt };
-  }, []);
-}
-
-function WeekChart({ wk, hc, t }: { wk: ReturnType<typeof useWeek>; hc: number; t: number }) {
-  const { pts, flagged, fixed } = wk;
-  const H = 340;
-  const l = 68;
-  const r = 16;
-  const top = 64;
-  const b = 56;
-  const n = pts.length;
-  const sx = (i: number) => l + (i / (n - 1)) * (W - l - r);
-  const sy = (v: number) => top + (1 - v / 100) * (H - top - b);
-  const hi = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)} ${sy(Math.min(100, p.hi)).toFixed(1)}`).join(' ');
-  const lo = pts
-    .map((p, i) => ({ p, i }))
-    .reverse()
-    .map(({ p, i }) => `L${sx(i).toFixed(1)} ${sy(Math.max(0, p.lo)).toFixed(1)}`)
-    .join(' ');
-  const last = Math.floor(hc);
-  const drawn = pts.slice(0, last + 1).map((p, i) => [sx(i), sy(p.v)] as const);
-  if (last < n - 1) {
-    const f = hc - last;
-    drawn.push([sx(hc), sy(pts[last].v + (pts[last + 1].v - pts[last].v) * f)]);
-  }
-  const line = drawn.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const shown = flagged.filter((s) => s.start <= hc);
-  const alarmed = (s: { start: number; end: number }) => fixed.some((f) => f.start < s.end && f.end > s.start);
-  return (
-    <svg class="diagram" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`CPU over one week with the learned normal band and a fixed ${FIXED}% alarm line. Spikes ${SPIKES[0].when} and ${SPIKES[1].when} are both flagged as unusual; the fixed alarm fires only for the one ${SPIKES[1].when}.`}>
-      {[0, 25, 50, 75, 100].map((v) => (
-        <g key={v}>
-          <line x1={l} x2={W - r} y1={sy(v)} y2={sy(v)} class={v ? 'ncm-grid' : 'line'} />
-          <text x={l - 8} y={sy(v) + 4} text-anchor="end" class="mono muted d-fine">
-            {v}%
-          </text>
-        </g>
-      ))}
-      {WEEKDAYS.map((d, i) => (
-        <text key={d} x={sx(i * 24 + 12)} y={H - 30} text-anchor="middle" class="muted d-sub">
-          {d}
-        </text>
-      ))}
-      <text x={(l + W - r) / 2} y={H - 8} text-anchor="middle" class="muted d-sub">
-        Time, hour by hour over one week
-      </text>
-      <text transform={`translate(16 ${(top + H - b) / 2}) rotate(-90)`} text-anchor="middle" class="muted d-sub">
-        CPU %
-      </text>
-      <path d={`${hi} ${lo} Z`} class="ncm-band" style={{ opacity: prog(t, 0, DRAW_FROM) }} />
-      <line x1={l} x2={W - r} y1={sy(FIXED)} y2={sy(FIXED)} class="ncm-fixed" />
-      <text x={W - r} y={sy(FIXED) - 6} text-anchor="end" class="muted halo d-sub">
-        A fixed {FIXED}% alarm
-      </text>
-      {t >= DRAW_FROM && <path d={line} class="ncm-cpu" />}
-      {t >= DRAW_FROM && hc < n - 1 && <line x1={sx(hc)} x2={sx(hc)} y1={top} y2={H - b} class="ncm-cursor" />}
-      {shown.map((s) => {
-        const seg = pts.slice(s.start, s.end);
-        const k = seg.reduce((m, p, i) => (p.v > seg[m].v ? i : m), 0);
-        const x = sx(s.start + k);
-        const y = sy(seg[k].v);
-        const lx = Math.max(l + 100, Math.min(W - r - 120, x));
-        const al = alarmed(s);
-        // labels sit in the band above the plot; a leader line drops from the label to the spike
-        return (
-          <g key={s.start}>
-            <polyline points={`${x},${y - 8} ${x},${top - 12} ${lx},${top - 12}`} fill="none" class="ncm-leader" />
-            <circle cx={x} cy={y} r={7} class="bad-fill" stroke="var(--bg)" stroke-width={2} />
-            <text x={lx} y={top - 34} text-anchor="middle" class="bad-fill d-label" style={{ fontWeight: 600 }}>
-              ✕ Unusual for this hour
-            </text>
-            <text x={lx} y={top - 18} text-anchor="middle" class={`${al ? 'muted' : 'warn-fill'} d-sub`} style={{ fontWeight: 600 }}>
-              {al ? `Over ${FIXED}%: the fixed alarm fires too` : `Under ${FIXED}%: the fixed alarm stays silent`}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-function AiOps() {
-  const wk = useWeek();
-  const [night, day] = wk.peaks.map((v) => Math.round(v));
-  const lines: Line[] = [
-    { tone: 'ink', k: 'Normal range learned', text: 'The shaded band is what normal CPU looks like for each hour of the week, learned from the two weeks before.' },
-    { tone: 'ink', k: 'Busy afternoons are normal', text: 'Weekday afternoons run hot every day, so they stay inside the band and raise nothing.' },
-    { tone: 'bad', k: `Spike flagged ${SPIKES[0].when}`, text: `CPU jumps to ${night}% at 3 a.m., far above normal for that hour, so it is raised as an anomaly. A fixed ${FIXED}% alarm, set high enough to stay quiet on busy afternoons, misses it.` },
-    { tone: 'bad', k: `Spike flagged ${SPIKES[1].when}`, text: `CPU jumps to ${day}% on a busy afternoon, above normal even for that hour, so it is flagged. It crosses ${FIXED}%, so the fixed alarm fires too, but only the learned band caught both.` },
-  ];
-  const starts = [0, DRAW_FROM, ...wk.flagAt];
-  const clock = useClock({ rate: 1, duration: AI_END, keys: true, poster: AI_END, steps: paced(starts, lines.map((l) => [l.k, l.text])) });
-  const t = clock.t;
-  const hc = prog(t, DRAW_FROM, DRAW_FROM + DRAW_DUR) * (wk.pts.length - 1);
-  const phase = phaseAt(starts, t);
-  const flaggedNow = wk.flagged.filter((s) => s.start <= hc).length;
-  const firedNow = wk.fixed.filter((s) => s.start <= hc).length;
-  const line = lines[phase];
-  return (
-    <Show clock={clock}
-      foot={
-        <>
-          <Follow tone={line.tone} k={line.k}>
-            <p>{line.text}</p>
-          </Follow>
-          <Kpis
-            items={[
-              { k: 'Flagged as unusual', v: flaggedNow, tone: flaggedNow ? 'bad' : 'neutral' },
-              { k: `Fixed ${FIXED}% alarm fired`, v: firedNow, tone: firedNow < flaggedNow ? 'warn' : 'neutral', sub: firedNow < flaggedNow ? 'missed the 3 a.m. spike' : undefined },
-              { k: 'Learned from', v: '2 weeks', sub: 'of history, per hour' },
-            ]}
-          />
-        </>
-      }
-    >
-      <div class="diagram-scroll">
-        <WeekChart wk={wk} hc={hc} t={t} />
-      </div>
-      <Legend
-        items={[
-          { color: 'var(--ink-line)', label: 'Normal for each hour (learned)' },
-          { color: 'var(--text)', label: 'CPU this week' },
-          { color: 'var(--s2)', label: `Fixed ${FIXED}% alarm` },
-          { color: 'var(--bad)', label: 'Flagged as unusual' },
-        ]}
-      />
-      <PlayBar
-        clock={clock}
-        label="Anomaly detection animation"
-        fmt={() => (t < DRAW_FROM ? 'Learning' : hc >= wk.pts.length - 1 ? 'Week done' : `${WEEKDAYS[Math.min(6, Math.floor(hc / 24))]} ${hour12(Math.floor(hc) % 24)}`)}
-        extra={<Illus why={"Example data. The band here is learned per hour of day (weekday or weekend) from the previous two weeks. Intelligent Operations uses its own machine-learned baselines, and also forecasts capacity runway and suggests right-sizing." + REPLATFORM} />}
-      />
-    </Show>
-  );
-}
 
 // ───────────────────────── Self-Service ─────────────────────────
 // One project, four requests in a row: one goes straight through, one is held by the optional
