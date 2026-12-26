@@ -170,6 +170,7 @@ export function Slider({
   step = 1,
   onChange,
   label,
+  valueText,
 }: {
   value: number;
   min: number;
@@ -177,6 +178,8 @@ export function Slider({
   step?: number;
   onChange: (v: number) => void;
   label: string;
+  /** What a screen reader says for the value, when the number alone is not enough. */
+  valueText?: string;
 }) {
   return (
     <input
@@ -187,6 +190,7 @@ export function Slider({
       step={step}
       value={value}
       aria-label={label}
+      aria-valuetext={valueText}
       onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))}
     />
   );

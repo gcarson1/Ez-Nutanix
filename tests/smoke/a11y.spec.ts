@@ -1,7 +1,7 @@
 // An automated accessibility pass (axe-core, WCAG 2 A and AA) over the home page, every module, and every
 // tab or choice the search lists, in both themes. It finds what a scanner can find (contrast, names, roles,
 // labels); keyboard and screen-reader behaviour are covered by the tests in modules.spec.ts.
-import { test, expect } from './fixture';
+import { LOOK, test, expect } from './fixture';
 import AxeBuilder from '@axe-core/playwright';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -15,6 +15,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const states = new Map<string, string>();
 for (const p of ['', ...PATHS]) states.set(p || 'home', p);
 for (const s of SCENES) {
+  if (s.look && s.look !== LOOK) continue;
   const q = new URLSearchParams(s.params ?? {}).toString();
   states.set(q ? `${s.path}?${q}` : s.path, q ? `${s.path}?${q}` : s.path);
 }
@@ -42,7 +43,10 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(420_000);
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
-    await page.addInitScript((t) => localStorage.setItem('nax-theme', t), theme);
+    await page.addInitScript(([t, look]) => {
+      localStorage.setItem('nax-theme', t);
+      localStorage.setItem('nax-look', look);
+    }, [theme, LOOK]);
     const found: string[] = [];
     for (const [name, route] of states) {
       await page.goto(`${FILE}#/${route}`);

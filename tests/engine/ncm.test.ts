@@ -3,6 +3,9 @@ import {
   accrued,
   anomalyBand,
   budgetState,
+  COST_CENTERS,
+  COST_RATES,
+  COST_TOTAL,
   cpuSeries,
   crossDay,
   DAY_BAND,
@@ -14,6 +17,10 @@ import {
   GOAL_DAYS,
   monthlyCost,
   nodesFor,
+  ORDER_APPROVE,
+  ORDER_LEFT,
+  orderCost,
+  orderVcpu,
   paceEnd,
   provSteps,
   requestSteps,
@@ -24,6 +31,8 @@ import {
   SS_REQUESTS,
   stepAt,
   stretches,
+  VM_COST,
+  WEB_VCPU,
   withSpike,
   type CatalogItem,
   type Project,
@@ -202,5 +211,35 @@ describe('Intelligent Operations story', () => {
       expect(runwayDays('Memory', { vms, trimmed: 1, nodes })).toBeGreaterThanOrEqual(GOAL_DAYS);
       expect(runwayDays('Memory', { vms, trimmed: 1, nodes: nodes - 1 })).toBeLessThan(GOAL_DAYS);
     }
+  });
+});
+
+describe('Cost story', () => {
+  const dev = COST_CENTERS.find((c) => c.project === 'Dev-test')!;
+  const bill = monthlyCost(dev, COST_RATES);
+  it('the bills add up to the full cost', () => {
+    expect(COST_CENTERS.reduce((a, c) => a + monthlyCost(c, COST_RATES), 0)).toBeCloseTo(COST_TOTAL, 6);
+  });
+  it('the 80% alert comes before the month ends over budget', () => {
+    expect(bill).toBeGreaterThan(dev.budget);
+    expect(crossDay(bill, dev.budget, 'warn')!).toBeLessThan(crossDay(bill, dev.budget, 'over')!);
+  });
+  it('removing five idle VMs is not enough, six is', () => {
+    expect(bill - 5 * VM_COST).toBeGreaterThan(dev.budget);
+    expect(bill - 6 * VM_COST).toBeLessThanOrEqual(dev.budget);
+  });
+});
+
+describe('Self-Service story', () => {
+  it('Small needs no approval, Medium does, Large does not fit', () => {
+    const [s, m, l] = (['Small', 'Medium', 'Large'] as const).map(orderVcpu);
+    expect(orderCost(s)).toBeLessThanOrEqual(ORDER_APPROVE);
+    expect(orderCost(m)).toBeGreaterThan(ORDER_APPROVE);
+    expect(m).toBeLessThanOrEqual(ORDER_LEFT);
+    expect(l).toBeGreaterThan(ORDER_LEFT);
+  });
+  it('one more web VM fits after either size and needs no approval', () => {
+    expect(orderVcpu('Medium') + WEB_VCPU).toBeLessThanOrEqual(ORDER_LEFT);
+    expect(orderCost(WEB_VCPU)).toBeLessThanOrEqual(ORDER_APPROVE);
   });
 });

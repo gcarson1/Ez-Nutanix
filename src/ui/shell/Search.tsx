@@ -7,14 +7,15 @@ import { MODULES } from '../modules/registry';
 import { MODULE_WORDS, SCENES } from '../../content/scenes';
 import { buildIndex, highlight, search, type SearchHit, type SearchIndex } from '../../engine/search';
 import { afterNextRoute, buildHash, getRoute } from '../../state/route';
+import { useLook, type Look } from '../../looks';
 import { Icon } from '../components/Icon';
 import { go } from './nav';
 
 const EXAMPLES = ['balance tcp', 'metro', 'erasure coding', 'witness'];
 
-// Built on the first search, not on page load.
-let built: SearchIndex | undefined;
-const getIndex = () => (built ??= buildIndex(MODULES, SCENES, MODULE_WORDS));
+// Built on the first search in each look, not on page load.
+const built: Partial<Record<Look, SearchIndex>> = {};
+const getIndex = (look: Look) => (built[look] ??= buildIndex(MODULES, SCENES.filter((s) => !s.look || s.look === look), MODULE_WORDS));
 
 let focusSearch = () => undefined as void;
 /** Opens the search field and focuses it. */
@@ -66,7 +67,8 @@ export function Search() {
   const wrap = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const typed = q.trim();
-  const hits = useMemo(() => (typed ? search(getIndex(), typed) : []), [typed]);
+  const look = useLook();
+  const hits = useMemo(() => (typed ? search(getIndex(look), typed) : []), [typed, look]);
   const showPop = open && focused && (hits.length > 0 || typed.length >= 2 || !typed);
 
   useEffect(() => {

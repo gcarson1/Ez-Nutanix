@@ -9,9 +9,8 @@ import { paced, useClock } from '../../components/clock';
 import { Follow, Illus, Legend, PlayBar, Slider, type Tone } from '../../components/controls';
 import { Kpis, Show, ease, phaseAt, prog } from '../../components/show';
 import { Fly, type Pt, type TrailTone } from '../../components/trail';
+import { BOLD, H, W, appear } from './parts';
 
-export const W = 960;
-export const H = 400;
 export const S = [0, 9, 18, 27, 35, 47];
 export const END = 57;
 const PLAN_SHOWN = 31.6; // the moment the what-if answer is on screen
@@ -90,9 +89,6 @@ const FLOWS: { path: Pt[]; at: number; tone: TrailTone }[] = [
   { path: TO[1], at: 44.4, tone: 'ok' },
   { path: TO[2], at: 53, tone: 'ok' },
 ];
-
-const BOLD = { fontWeight: 600 };
-const appear = (t: number, at: number) => ({ opacity: ease(prog(t, at, at + 0.4)) });
 
 function Sites({ t, vms }: { t: number; vms: number }) {
   const planning = t >= S[3] && t < S[5];
@@ -221,7 +217,7 @@ function Runway({ t, vms }: { t: number; vms: number }) {
   const past = -50 + 50 * ease(prog(t, 18.8, 20.2));
   const ahead = ease(prog(t, 20.6, 22.4));
   const stop = Math.min(d, 100) * ahead;
-  const tone = t < S[3] ? 'ink' : plan.trimmed ? 'ok' : 'flow';
+  const tone = t < S[3] ? 'ink' : d >= GOAL_DAYS ? 'ok' : 'flow';
   return (
     <>
       {(Object.keys(RESOURCES) as (keyof typeof RESOURCES)[]).map((r, i) => {
@@ -391,7 +387,8 @@ export function AiOps() {
         <label class="choice ncm-what">
           <span class="choice-l">What if we add {vms} VMs?</span>
           <Slider
-            label="VMs to add in the what-if plan"
+            label={`What if we add ${vms} VMs?`}
+            valueText={`${vms} VMs, ${days(vms)} days of runway, ${nodeText(nodesFor(vms))} to add`}
             min={10}
             max={90}
             step={10}

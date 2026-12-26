@@ -1,10 +1,8 @@
-/* Cloud Manager module (prefixes ncm-, ss- self-service, sec- compliance) */
+/* Cloud Manager module */
 .diagram text.ncm-ink { fill: var(--ink-fg); }
 .diagram .ncm-band { fill: var(--ink); fill-opacity: 0.28; stroke: var(--ink-fg); stroke-opacity: 0.5; stroke-width: 0.75; }
 .diagram .ncm-fixed { stroke: var(--s2); stroke-width: 1.5; }
 .diagram .ncm-cpu { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linejoin: round; }
-
-.diagram .ncm-cursor { stroke: var(--ink-fg); stroke-width: 1.5; opacity: 0.6; }
 
 /* Intelligent Operations: the what-if slider, the runway chart and the planned VMs */
 .ncm-what .choice-l { white-space: nowrap; }
@@ -19,44 +17,21 @@
 .diagram .ncm-dot { stroke: var(--card); stroke-width: 2; }
 .diagram .ncm-plan { fill: none; stroke: var(--flow); stroke-width: 1.5; }
 
-.diagram .ss-box { fill: var(--card); rx: 6px; }
-.diagram .ss-h { font-size: 15px; font-weight: 650; }
-.diagram .ss-dim { opacity: 0.4; }
-.diagram .ss-used { fill: var(--s2); }
-.diagram .ss-over { fill: var(--bad); opacity: 0.45; }
-.diagram .ss-limit { stroke: var(--text); stroke-width: 2; }
-
-.diagram .sec-arc-idle { stroke: var(--s3); }
-.diagram .sec-tile { fill: var(--card); transition: stroke var(--t-fast), fill var(--t-fast); }
-.diagram .sec-tile.scan { stroke: var(--ink); stroke-width: 2; }
-.diagram .sec-tile.ok { fill: var(--ok-bg); }
-.diagram .sec-tile.bad { fill: var(--bad-bg); stroke: none; }
-.diagram .sec-tile.warn { fill: var(--warn-bg); stroke: none; }
-.diagram .sec-tile.fix { fill: color-mix(in srgb, var(--flow) 30%, var(--card)); }
-.diagram .sec-tile.changed { fill: var(--warn-bg); }
-
-.diagram .ncm-spend { fill: none; stroke: var(--text); stroke-width: 2.25; stroke-linejoin: round; }
-.diagram .ncm-spend-dot { fill: var(--text); stroke: var(--bg); stroke-width: 1.5; }
-.diagram .ncm-alone { fill: none; stroke: var(--bad); stroke-width: 1.75; }
-.diagram text.ncm-n { fill: var(--bg); font-size: 12px; font-weight: 700; }
-
-
-/* chart frame: light gridlines, leader lines for labels held above the plot */
+.diagram .ss-used, .diagram .ncm-soft { fill: var(--s2); }
+.diagram .ss-limit, .diagram .ncm-limit { stroke: var(--text); stroke-width: 2; }
 .diagram .ncm-grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
-.diagram .ncm-leader { stroke: var(--muted); stroke-width: 1; }
 
-/* Security: a small donut summary beside the findings table */
-.ncm-sec { display: flex; gap: var(--sp-6); align-items: flex-start; }
-.ncm-donut { flex: none; width: 190px; }
-.ncm-find { flex: 1; min-width: 0; }
-.ncm-find caption { text-align: left; font-size: var(--fs-14); font-weight: 600; padding-bottom: var(--sp-2); }
-.ncm-find th[scope='row'] { text-align: left; font-weight: 600; font-size: var(--fs-14); }
-.ncm-find td, .ncm-find th[scope='row'] { padding-right: var(--sp-3); }
-.ncm-find td:nth-child(2), .ncm-find td:nth-child(3) { white-space: nowrap; }
-.ncm-ic { display: inline-flex; vertical-align: -3px; margin-right: 6px; }
-.ncm-ic svg { width: 16px; height: 16px; }
-.ncm-st { font-weight: 600; }
-.ncm-row-open td, .ncm-row-open th { background: var(--bad-bg); }
-.ncm-row-fix td, .ncm-row-fix th { background: var(--flow-bg); }
-@media (max-width: 700px) { .ncm-sec { flex-direction: column; } }
-.ncm-find td:nth-child(3) { padding-right: var(--sp-6); }
+/* the stories' shared parts: outlines that say what a card is, and bars */
+.diagram .ncm-frame { fill: none; stroke: var(--text); stroke-width: 2; }
+.diagram .ncm-busy { stroke: var(--flow); stroke-width: 2; }
+.diagram .ncm-draft { stroke: var(--text); stroke-width: 1; stroke-dasharray: 4 3; }
+.diagram .ncm-slot { fill: none; stroke: var(--line-2); stroke-dasharray: 4 3; }
+.diagram .ncm-safe { stroke: var(--ok); stroke-width: 1.5; }
+.diagram .ncm-hot { stroke: var(--warn); stroke-width: 2; }
+.diagram .ncm-bad { stroke: var(--bad); stroke-width: 2; }
+.diagram .ncm-idle { stroke: var(--warn); stroke-width: 1.5; }
+.diagram .ncm-track { fill: var(--line); }
+.diagram .ncm-alert { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.diagram .ncm-pace { fill: none; stroke: var(--bad); stroke-width: 3; stroke-dasharray: 2 6; stroke-linecap: round; }
+.diagram .ncm-fence { fill: none; stroke: var(--ok); stroke-width: 2; stroke-dasharray: 6 5; }
+.diagram .ncm-fence.on { stroke-width: 3; stroke-dasharray: none; }

@@ -14,6 +14,8 @@ export interface Scene {
   label: string;
   hint?: string;
   words?: string;
+  /** Set when only one animation look has this tab or choice. */
+  look?: 'new' | 'legacy';
 }
 
 export const SCENES: Scene[] = [
@@ -169,12 +171,18 @@ export const SCENES: Scene[] = [
   { path: 'nci/lcm', params: { sc: 'fail' }, group: 'What happens', label: 'A node fails mid-upgrade', words: 'upgrade failure pause' },
 
   // ── Cloud Manager ──
-  { path: 'ncm', group: 'Cloud Manager areas', label: 'AIOps', words: 'intelligent operations anomaly forecasting right sizing' },
+  { path: 'ncm', group: 'Cloud Manager areas', label: 'Overview', words: 'ncm how it works product overview story build operate govern', look: 'new' },
+  { path: 'ncm', params: { tab: 'ai' }, group: 'Cloud Manager areas', label: 'AIOps', words: 'intelligent operations anomaly forecasting right sizing' },
   { path: 'ncm', params: { tab: 'ss' }, group: 'Cloud Manager areas', label: 'Self-Service', words: 'calm catalog blueprint request quota approval denied' },
-  { path: 'ncm', params: { tab: 'cost' }, group: 'Cloud Manager areas', label: 'Cost', words: 'cost governance beam chargeback showback' },
-  { path: 'ncm', params: { tab: 'sec' }, group: 'Cloud Manager areas', label: 'Security', words: 'security compliance security central baseline' },
-  { path: 'ncm', params: { tab: 'sec' }, group: 'Baseline', label: 'Platform hardening', words: 'hardening compliance baseline' },
-  { path: 'ncm', params: { bl: 'reg', tab: 'sec' }, group: 'Baseline', label: 'Card data (PCI)', words: 'pci dss compliance regulation' },
+  { path: 'ncm', params: { tab: 'ss', sz: 'Small' }, group: 'Size ordered', label: 'Small', words: 'self-service order estimate', look: 'new' },
+  { path: 'ncm', params: { tab: 'ss' }, group: 'Size ordered', label: 'Medium', words: 'self-service order approval', look: 'new' },
+  { path: 'ncm', params: { tab: 'ss', sz: 'Large' }, group: 'Size ordered', label: 'Large', words: 'self-service order over quota blocked', look: 'new' },
+  { path: 'ncm', params: { tab: 'cost' }, group: 'Cloud Manager areas', label: 'Cost', words: 'cost governance beam chargeback showback budget cost center idle vms' },
+  { path: 'ncm', params: { tab: 'sec' }, group: 'Cloud Manager areas', label: 'Security', words: 'security compliance security central baseline pci dss score' },
+  { path: 'ncm', params: { tab: 'sec', pm: 'Monitor' }, group: 'Policy mode', label: 'Monitor', words: 'security central microsegmentation policy suggestion', look: 'new' },
+  { path: 'ncm', params: { tab: 'sec' }, group: 'Policy mode', label: 'Enforce', words: 'security central microsegmentation policy block', look: 'new' },
+  { path: 'ncm', params: { tab: 'sec' }, group: 'Baseline', label: 'Platform hardening', words: 'hardening compliance baseline', look: 'legacy' },
+  { path: 'ncm', params: { bl: 'reg', tab: 'sec' }, group: 'Baseline', label: 'Card data (PCI)', words: 'pci dss compliance regulation', look: 'legacy' },
 
   // ── Database Service ──
   { path: 'ndb', group: 'Database Service', label: 'Time Machine', words: 'ndb point in time recovery pitr' },

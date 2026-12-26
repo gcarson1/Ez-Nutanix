@@ -239,7 +239,7 @@ export interface Usage {
   budget: number;
 }
 
-export function monthlyCost(u: Usage, r: Rates): number {
+export function monthlyCost(u: Pick<Usage, 'vcpu' | 'memGB' | 'tb'> & Partial<Usage>, r: Rates): number {
   return u.vcpu * r.vcpuMonth + u.memGB * r.memGBMonth + u.tb * r.tbMonth;
 }
 
@@ -310,6 +310,43 @@ export function crossDay(monthly: number, budget: number, state: 'warn' | 'over'
   }
   return hi;
 }
+
+// ── the Cost story: the full cost becomes rates, rates become a bill for each team ──
+/** What the whole platform costs in a month, by cost head. */
+export const COST_HEADS = [
+  { k: 'Hardware', v: 24000 },
+  { k: 'Software', v: 18000 },
+  { k: 'People', v: 8000 },
+  { k: 'Facilities', v: 6000 },
+  { k: 'Services', v: 3000 },
+  { k: 'Telecom', v: 1000 },
+] as const;
+export const COST_TOTAL = COST_HEADS.reduce((a, h) => a + h.v, 0);
+/** Rates that share out exactly that total over what the VMs were given. */
+export const COST_RATES: Rates = { vcpuMonth: 40, memGBMonth: 5, tbMonth: 600 };
+/** The teams (cost centers) and what their VMs were given. */
+export const COST_CENTERS: Usage[] = [
+  { project: 'Web team', vcpu: 180, memGB: 800, tb: 20, budget: 25000 },
+  { project: 'Analytics', vcpu: 140, memGB: 600, tb: 22, budget: 25000 },
+  { project: 'Dev-test', vcpu: 160, memGB: 500, tb: 5, budget: 10000 },
+  { project: 'No owner yet', vcpu: 20, memGB: 100, tb: 3, budget: 0 },
+];
+/** One VM of the example size, and what it costs a month whether it is busy or idle. */
+export const EXAMPLE_VM = { vcpu: 4, memGB: 16, tb: 0.2 };
+export const VM_COST = monthlyCost(EXAMPLE_VM, COST_RATES);
+
+// ── the Self-Service story: one web app ordered in three sizes ──
+/** Web VMs in each size; the balancer, app and database VMs are the same in all three. */
+export const ORDER_WEBS = { Small: 2, Medium: 4, Large: 8 } as const;
+export type OrderSize = keyof typeof ORDER_WEBS;
+export const WEB_VCPU = 2;
+/** vCPU left in the project, and the monthly cost above which someone must approve. */
+export const ORDER_LEFT = 28;
+export const ORDER_APPROVE = 1800;
+
+export const orderVcpu = (size: OrderSize) => 14 + WEB_VCPU * ORDER_WEBS[size];
+/** Estimated monthly cost of that many vCPU, each with the example VM's share of memory and storage, at the Cost story's rates. */
+export const orderCost = (vcpu: number) => (vcpu / EXAMPLE_VM.vcpu) * VM_COST;
 
 // ── security compliance ──
 export interface Check {

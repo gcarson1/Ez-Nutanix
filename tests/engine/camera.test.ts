@@ -20,6 +20,11 @@ import * as ai from '../../src/ui/modules/ai/overview';
 import * as gw from '../../src/ui/modules/ai/gateway';
 import * as esxi from '../../src/ui/modules/partial/esxi';
 import * as ops from '../../src/ui/modules/ncm/ops';
+import * as ncmFront from '../../src/ui/modules/ncm/front';
+import * as ncmOrder from '../../src/ui/modules/ncm/order';
+import * as ncmCost from '../../src/ui/modules/ncm/cost';
+import * as ncmFence from '../../src/ui/modules/ncm/fence';
+import { H as NH, W as NW, type tell } from '../../src/ui/modules/ncm/parts';
 import * as tier from '../../src/ui/modules/datalens/tiering';
 import * as ec from '../../src/ui/modules/capacity/ec';
 import * as dom from '../../src/ui/modules/capacity/domains';
@@ -53,7 +58,14 @@ interface Tour {
 /** Real seconds the camera stays put on a shot, at least. */
 const MIN_REST = 0.75;
 
+/** A Cloud Manager story as a tour. */
+const ncmTour = (name: string, s: ReturnType<typeof tell>, end: number, poster = end - 0.5): Tour => ({ name: `Cloud Manager: ${name}`, shots: s.shots, text: (t) => s.steps[phaseAt(s.starts, t)].text, w: NW, h: NH, poster, end, steps: paced(s.starts, s.steps.map((c) => [c.k, c.text])) });
+
 const TOURS: Tour[] = [
+  ncmTour('overview', { steps: ncmFront.STEPS, starts: ncmFront.S, shots: ncmFront.SHOTS }, ncmFront.END),
+  ...ncmOrder.SIZES.map((v) => ncmTour(`Self-Service, ${v}`, ncmOrder.storyOf(v), ncmOrder.END)),
+  ...Array.from({ length: ncmCost.IDLE + 1 }, (_, n) => ncmTour(`Cost, ${n} idle VMs removed`, ncmCost.storyOf(n), ncmCost.END)),
+  ...ncmFence.MODES.map((v) => ncmTour(`Security, ${v}`, ncmFence.storyOf(v), ncmFence.END)),
   ...ORDER.map((id) => ({ name: `cluster lab: ${id}`, shots: labShots(id), text: (t: number) => SCENARIOS[id].steps[stepAt(SCENARIOS[id], t)].text, w: 1000, h: 396, poster: SCENARIOS[id].poster, end: SCENARIOS[id].duration, steps: paced(SCENARIOS[id].steps.map((s) => s.at), SCENARIOS[id].steps.map((s) => [s.label, s.text])) })),
   ...(['healthy', 'fail'] as const).map((sc) => {
     const { sim } = lcm.simFor(sc);
@@ -102,7 +114,7 @@ const TOURS: Tour[] = [
   { name: 'unified storage overview', shots: sto.SHOTS, text: (t: number) => sto.SCENES[phaseAt(sto.S, t)].text, w: 960, h: 424, poster: sto.S[3] + 7.5, end: sto.END, steps: sto.STEPS },
   { name: 'Kubernetes overview', shots: nkp.SHOTS, text: (t: number) => nkp.SCENES[phaseAt(nkp.S, t)].text, w: 960, h: 424, poster: nkp.S[3] + 8.5, end: nkp.END, steps: nkp.STEPS },
   { name: 'Enterprise AI overview', shots: ai.SHOTS, text: (t: number) => ai.STEPS[phaseAt(ai.S, t)].text, w: 960, h: 398, poster: ai.END - 1, end: ai.END, steps: paced(ai.S, ai.STEPS.map((c) => [c.k, c.text])) },
-  ...[10, 50, 90].map((n) => ({ name: `Intelligent Operations: ${n} VMs`, shots: ops.shotsFor(n), text: (t: number) => ops.stepsFor(n)[phaseAt(ops.S, t)].text, w: ops.W, h: ops.H, poster: ops.END - 0.5, end: ops.END, steps: paced(ops.S, ops.stepsFor(n).map((s) => [s.k, s.text])) })),
+  ...[10, 50, 90].map((n) => ({ name: `Intelligent Operations: ${n} VMs`, shots: ops.shotsFor(n), text: (t: number) => ops.stepsFor(n)[phaseAt(ops.S, t)].text, w: NW, h: NH, poster: ops.END - 0.5, end: ops.END, steps: paced(ops.S, ops.stepsFor(n).map((s) => [s.k, s.text])) })),
   { name: 'Agent Gateway', shots: gw.SHOTS, text: (t: number) => gw.STEPS_TEXT[phaseAt(gw.P, t)].text, w: 960, h: 352, poster: gw.POSTER, end: gw.END, steps: gw.STEPS },
   ...(['stay', 'conv'] as const).map((go) => {
     const { end, text, h, steps } = esxi.tour(go);

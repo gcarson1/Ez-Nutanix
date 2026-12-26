@@ -58,7 +58,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   { term: 'Nutanix Central', def: 'The console above many Prism Central instances: one place to see and manage every region and site. Offered as SaaS and on-premises.' },
   { term: 'NUS', full: 'Nutanix Unified Storage', def: 'Files, Objects and Volumes on one platform: file shares, S3-compatible object storage and block storage over iSCSI.' },
   { term: 'ROBO', full: 'Remote office / branch office', def: 'Small sites away from the data center, often run on one-, two- or three-node clusters.' },
-  { term: 'Security Compliance', def: 'The Cloud Manager (NCM) component, formerly Security Central, that checks settings against a baseline and catches drift.' },
+  { term: 'Security Compliance', def: 'The security feature of Cloud Manager (NCM Ultimate), delivered by Security Central, a Nutanix cloud service: it checks settings, catches drift and suggests network policies.' },
   { term: 'SED', full: 'Self-encrypting drive', def: 'A drive that encrypts data in its own hardware, with its keys held by a key manager.' },
   { term: 'Self-Service', def: 'The Cloud Manager (NCM) component, formerly Calm, that offers a catalog of blueprints with quotas and approvals.' },
   { term: 'UBA', full: 'User behavior analytics', def: 'In Data Lens, learning how users normally access files and flagging unusual access, such as many files encrypted in a short time.' },

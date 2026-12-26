@@ -692,13 +692,51 @@ test('Data Lens: Unusual activity shows the fixed rule missing a mass delete and
 test('Intelligent Operations: the what-if slider jumps to the plan and changes the runway and the nodes to add', async ({ page }) => {
   test.skip(LOOK === 'legacy', 'the legacy look keeps the anomaly chart');
   const errors = watchErrors(page);
-  await page.goto(`${FILE}#/ncm`);
-  await page.getByRole('slider', { name: 'VMs to add in the what-if plan' }).fill('90');
+  await page.goto(`${FILE}#/ncm?tab=ai`);
+  await page.getByRole('slider', { name: /What if we add/ }).fill('90');
   await expect(page.locator('.follow')).toContainText('drop from 63 days to 6.');
   await expect(page.locator('.show-foot .kpis')).toContainText('6 days');
   await page.getByRole('button', { name: /Close the gap/ }).click();
   await expect(page.locator('.follow')).toContainText('what to add: 2 nodes');
   expect(page.url()).toContain('vms=90');
+  // a typed link lands on the slider's own steps
+  await page.goto(`${FILE}#/ncm?tab=ai&vms=55`);
+  await expect(page.getByRole('slider', { name: /What if we add/ })).toHaveValue('60');
+  expect(errors).toEqual([]);
+});
+
+test('Cloud Manager: opens on the overview, and each tab’s choice changes its story', async ({ page }) => {
+  test.skip(LOOK === 'legacy', 'the legacy look keeps the four older tabs');
+  const errors = watchErrors(page);
+  await page.goto(`${FILE}#/ncm`);
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.diagram')).toContainText('Online store');
+  const caption = page.locator('.follow');
+  const picture = page.locator('.diagram');
+
+  await page.getByRole('tab', { name: 'Self-Service' }).click();
+  await page.getByRole('button', { name: 'Large', exact: true }).click();
+  await expect(caption).toContainText('only 28 are left, so it stops here');
+  await page.getByRole('button', { name: /Nothing is built/ }).click();
+  await expect(caption).toContainText('Nothing was built');
+  await page.getByRole('button', { name: 'Small', exact: true }).click();
+  await expect(caption).toContainText('Now the blueprint does the work');
+
+  await page.getByRole('tab', { name: 'Cost' }).click();
+  const idle = page.getByRole('slider', { name: 'Idle VMs removed' });
+  await idle.fill('5');
+  await expect(caption).toContainText('drops to $10,100, which is still over budget');
+  await idle.fill('6');
+  await expect(caption).toContainText('drops to $9,740, back under budget');
+  await expect(idle).toHaveAttribute('aria-valuetext', /\$9,740, under budget/);
+
+  await page.getByRole('tab', { name: 'Security' }).click();
+  await page.getByRole('button', { name: 'Monitor', exact: true }).click();
+  await expect(caption).toContainText('can still reach the database');
+  await expect(picture).toContainText('Unexpected');
+  await page.getByRole('button', { name: 'Enforce', exact: true }).click();
+  await expect(caption).toContainText('can no longer reach the database');
+  await expect(picture).toContainText('Blocked');
   expect(errors).toEqual([]);
 });
 
